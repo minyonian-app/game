@@ -294,10 +294,10 @@ test('milestone 5 m dan 10 m terpicu sekali masing-masing, urut', () => {
   assert.deepEqual(m, [5, 10]);
 });
 
-test('zona berganti: grass -> track -> mud -> track', () => {
-  const { ev } = runCourse({ stopAfter: 120 });
-  const z = ev.filter((e) => e.type === 'zone').map((e) => e.zone.terrain);
-  assert.deepEqual(z, ['track', 'mud', 'track']);
+test('medan datar: tidak ada pergantian zona, gaya jalan tetap walk', () => {
+  const { ev, sim } = runCourse({ stopAfter: 120 });
+  assert.equal(ev.filter((e) => e.type === 'zone').length, 0);
+  assert.equal(sim.judge.gait, 'walk');
 });
 
 test('pemain yang mengikuti medan sampai finish (20 m): selamat', () => {
@@ -315,30 +315,6 @@ test('hasil selamat: finished true, jarak >= 20 m', () => {
   assert.equal(sim.mode, 'finished');
   assert.ok(sim.result.finished);
   assert.ok(sim.result.distance >= 20);
-});
-
-test('trot serempak sempurna di jalur keras stabil (tidak ada penalti kaki diagonal)', () => {
-  const { sim, ev } = runCourse({ stopAfter: 60 });
-  assert.ok(sim.balance.base > 70, `base ${sim.balance.base}`);
-  assert.ok(!ev.some((e) => e.type === 'pairMiss'));
-});
-
-test('jalan pelan (walk) di jalur trot: pasangan tidak lengkap, akhirnya jatuh', () => {
-  let falls = 0;
-  for (let sd = 1; sd <= 4; sd++) {
-    const { sim } = runCourse({ seed: sd, behave: (s) => (s.zone.terrain === 'track' ? 'walk' : s.zone.gait), stopAfter: 90 });
-    if (sim.mode === 'fallen') falls++;
-  }
-  assert.ok(falls >= 3, `jatuh ${falls}/4`);
-});
-
-test('trot cepat di lumpur (interval 0.42): kena penalti timing & akhirnya jatuh', () => {
-  let falls = 0;
-  for (let sd = 1; sd <= 4; sd++) {
-    const { sim } = runCourse({ seed: sd, behave: (s) => (s.zone.terrain === 'mud' ? 'walkfast' : s.zone.gait), stopAfter: 90 });
-    if (sim.mode === 'fallen') falls++;
-  }
-  assert.ok(falls >= 2, `jatuh ${falls}/4`);
 });
 
 test('tidak bisa tap setelah finish; jatuh di 10-20 m punya jarak > 10', () => {

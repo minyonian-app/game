@@ -5,7 +5,7 @@ import { World } from './world.js';
 import { Sfx } from './audio.js';
 import { UI } from './ui.js';
 import { Confetti } from './confetti.js';
-import { CFG, LEG_INFO } from './config.js';
+import { CFG, COURSE, LEG_INFO } from './config.js';
 
 const LEG_NAME = { LF: 'Depan Kiri', RF: 'Depan Kanan', LH: 'Belakang Kiri', RH: 'Belakang Kanan' };
 
@@ -120,7 +120,7 @@ function processEvents() {
         sfx.cheer(false);
         confetti.burst(false);
         navigator.vibrate?.([20, 30, 20]);
-        ui.toast('MILESTONE', `SUDAH ${ev.meters} METER!`, ev.meters >= 10 ? 'Perhatikan medan di depanmu' : 'Teruslah berjalan', true);
+        ui.toast('MILESTONE', `SUDAH ${ev.meters} METER!`, '', true);
         break;
       case 'pairMiss':
         sfx.reject();
@@ -132,7 +132,7 @@ function processEvents() {
         confetti.burst(true);
         setTimeout(() => confetti.burst(true), 650);
         navigator.vibrate?.([30, 40, 30, 40, 80]);
-        ui.toast('MILESTONE', 'FINISH!', 'Kamu siap jadi Kuda!', true);
+        ui.toast('MILESTONE', `SUDAH ${COURSE.finish} METER!`, 'Kamu siap jadi Kuda!', true);
         break;
       case 'impact':
         sfx.impact(ev.power);

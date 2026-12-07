@@ -66,8 +66,6 @@ Kuda dibangun procedural dengan rig sendiri, bukan file GLB. Tiap kaki rantai se
 
 ## Lintasan 20 m
 
-- 0-10 m: rumput, jalan four-beat walk.
-- 5 m dan 10 m: gerbang + confetti + info jarak.
-- 10-13.5 m jalur pasir (trot: sepasang kaki diagonal LF+RH, lalu RF+LH, ditap hampir bersamaan), 13.5-16.5 m lumpur (walk pelan, interval ~0.85 s), 16.5-20 m jalur pasir lagi. Medan jadi satu-satunya petunjuk gaya jalan.
-- 20 m: garis finish, layar "SELAMAT - Kamu siap jadi Kuda!". Jatuh di 10-20 m: "Kamu hampir siap jadi Kuda!".
-- Tuning ada di `COURSE` di `src/config.js` (zona, interval, jendela pasangan).
+- Jalan datar four-beat walk, tanpa medan, tiang, atau garis.
+- Confetti + info jarak di 5 m, 10 m, dan 20 m. Di 20 m permainan selesai: layar "SELAMAT - Kamu siap jadi Kuda!". Jatuh di 10-20 m: "Kamu hampir siap jadi Kuda!".
+- Mesin trot (pasangan diagonal) dan zona medan masih ada di sim (`COURSE.zones` di `src/config.js`), tapi sekarang hanya satu zona walk.
