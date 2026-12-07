@@ -23,7 +23,7 @@ export function rankOf(distance, finished = false) {
   if (finished) return 'Kamu siap jadi Kuda!';
   if (distance >= 10) return 'Kamu hampir siap jadi Kuda!';
   if (distance >= 5) return 'Kamu mulai terbiasa jadi kuda!';
-  return 'Kamu belom siap jadi kuda!';
+  return 'Kamu belum siap jadi kuda!';
 }
 
 export class UI {
