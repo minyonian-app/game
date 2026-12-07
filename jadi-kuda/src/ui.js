@@ -19,6 +19,13 @@ const FILL = [
 ];
 const BEST_KEY = 'hs4l.best';
 
+// Peringkat dari jarak sebelum jatuh
+export function rankOf(distance) {
+  if (distance > 10) return 'Kamu siap jadi Kuda!';
+  if (distance >= 5) return 'Kamu mulai terbiasa jadi kuda!';
+  return 'Kamu belom siap jadi kuda!';
+}
+
 export function loadBest() {
   try {
     return { score: 0, distance: 0, ...JSON.parse(localStorage.getItem(BEST_KEY) || '{}') };
@@ -213,6 +220,7 @@ export class UI {
     if (newDist) best.distance = r.distance;
     if (newScore || newDist) saveBest(best);
     const $ = (id) => document.getElementById(id);
+    $('o-rank').textContent = rankOf(r.distance);
     $('o-cause').textContent = r.cause;
     $('o-score').textContent = r.score.toLocaleString('id-ID');
     $('o-dist').textContent = `${r.distance.toFixed(1)} m`;

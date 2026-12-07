@@ -26,6 +26,7 @@ export const CAUSE_TEXT = {
   overlap: 'Terlalu banyak kaki terangkat bersamaan.',
   lag: 'Ada kaki yang tertinggal terlalu jauh di belakang badan.',
   com: 'Titik berat badan keluar dari kaki penopang.',
+  neglect: 'Ada kakimu yang kelamaan tidak melangkah, kamu tersungkur ke depan.',
 };
 
 const defaultPose = () => ({
@@ -70,6 +71,7 @@ export class HorseSim {
     this.stats = { steps: 0, okSteps: 0, perfect: 0, good: 0, bad: 0, distance: 0, score: 0, streak: 0, bestStreak: 0 };
     this.recentMistakes = 0;
     this.cause = { order: 0, timing: 0, overlap: 0, lag: 0, com: 0 };
+    this.neglect = { LF: 0, RF: 0, LH: 0, RH: 0 }; // berapa kali kaki lain mendarat sejak kaki ini terakhir mendarat
     this.stumble = { active: false, t: 0, leg: null, prevP: 0, cool: 0 };
     this.fall = null;
     this.result = null;
@@ -121,6 +123,8 @@ export class HorseSim {
   land(leg, now) {
     const id = leg.id;
     const r = this.judge.evaluate(id, now + DOWN_T);
+    if (r.free) for (const k of LEG_IDS) this.neglect[k] = 0; // ritme dimulai ulang
+    for (const k of LEG_IDS) this.neglect[k] = k === id ? 0 : this.neglect[k] + 1;
     const qKey = r.kind === 'BAD' ? r.reason : r.kind;
     const q = QUALITY[qKey];
     const st = this.stats;
@@ -179,6 +183,9 @@ export class HorseSim {
     const out = { accepted: true, leg: id, ...r, advance: adv, label: r.kind === 'BAD' ? 'BAD STEP' : `${r.kind} STEP` };
     this.lastResult = out;
     this.events.push({ type: 'step', ...out });
+    // satu kaki dibiarkan sementara kaki lain sudah melangkah 4 kali: badan terdorong maju, tersungkur
+    const left = LEG_IDS.find((k) => this.neglect[k] >= 4 && this.legs[k].isGrounded);
+    if (left) this.startFall('neglect', 'forward');
     return out;
   }
 
@@ -197,6 +204,7 @@ export class HorseSim {
     this.time += dt;
 
     if (this.mode === 'falling' || this.mode === 'fallen') {
+      for (const id of LEG_IDS) if (!this.legs[id].isGrounded) this.legs[id].update(dt);
       this.advanceBody(dt, false);
       this.computeFrames();
       this.updateFall(dt);
@@ -340,13 +348,17 @@ export class HorseSim {
   }
 
   // ---------- Fall ----------
-  startFall() {
+  startFall(force = null, kind = 'side') {
     const biggest = Object.entries(this.cause).sort((a, b) => b[1] - a[1])[0];
-    const causeKey = biggest && biggest[1] > 1 ? biggest[0] : 'order';
+    const causeKey = force || (biggest && biggest[1] > 1 ? biggest[0] : 'order');
     // Kuda rebah ke sisi kiri (negatif roll = sisi kanan naik). Kamera default ada di sisi kanan,
     // jadi perut dan kaki yang terlipat tetap terlihat saat kuda tergeletak.
     const rs = -1;
-    this.fall = { t: 0, rs, theta: 0, omega: 0.5, bounces: 0, settled: false, settledT: 0, fold: 0, causeKey };
+    for (const id of LEG_IDS) {
+      const l = this.legs[id];
+      if (l.isHeld) l.beginDown({ x: l.pos.x, z: l.pos.z }, l.yaw); // kaki yang masih terangkat turun saja
+    }
+    this.fall = { kind, t: 0, rs, theta: 0, omega: 0.5, bounces: 0, settled: false, settledT: 0, fold: 0, causeKey };
     this.mode = 'falling';
     this.stumble.active = false;
     this.body.pending *= 0.5;
@@ -441,16 +453,28 @@ export class HorseSim {
     if (this.fall) {
       const f = this.fall;
       const k = f.theta / ROLL_MAX;
-      P.roll = f.rs * f.theta;
-      P.bodyY = lerp(FLOOR_Y, GEO.bodyY, Math.pow(Math.cos(k * Math.PI * 0.5), 1.2)) + this.bob * 0.3;
-      P.pitch = 0.16 * smoothstep(0, 1, k);
-      P.bodyX = f.rs * -0.08 * k; // badan bergeser sedikit saat rebah
       P.chestRoll = P.hipRoll = P.chestYaw = P.hipYaw = 0;
       P.fold = f.fold;
-      P.neckPitch = 0.2 + 0.6 * k;
-      P.headPitch = 0.25 + 0.35 * k;
-      P.neckYaw = f.rs * 0.25 * k;
-      P.headYaw = f.rs * 0.2 * k;
+      if (f.kind === 'forward') {
+        // tersungkur: dada turun, hidung ke depan, sedikit miring supaya tidak persis dari samping
+        P.roll = f.rs * 0.22 * k;
+        P.bodyY = lerp(0.72, GEO.bodyY, Math.pow(Math.cos(k * Math.PI * 0.5), 1.2)) + this.bob * 0.3;
+        P.pitch = 0.5 * smoothstep(0, 1, k);
+        P.bodyX = f.rs * -0.04 * k;
+        P.neckPitch = 0.1 + 0.5 * k;
+        P.headPitch = 0.3 + 0.3 * k;
+        P.neckYaw = f.rs * 0.15 * k;
+        P.headYaw = f.rs * 0.1 * k;
+      } else {
+        P.roll = f.rs * f.theta;
+        P.bodyY = lerp(FLOOR_Y, GEO.bodyY, Math.pow(Math.cos(k * Math.PI * 0.5), 1.2)) + this.bob * 0.3;
+        P.pitch = 0.16 * smoothstep(0, 1, k);
+        P.bodyX = f.rs * -0.08 * k; // badan bergeser sedikit saat rebah
+        P.neckPitch = 0.2 + 0.6 * k;
+        P.headPitch = 0.25 + 0.35 * k;
+        P.neckYaw = f.rs * 0.25 * k;
+        P.headYaw = f.rs * 0.2 * k;
+      }
     }
   }
 

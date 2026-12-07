@@ -149,6 +149,19 @@ test('hanya kaki depan bergantian (belakang ditinggal): jatuh', () => {
   assert.equal(sim.mode, 'fallen');
 });
 
+test('kaki depan saja 4 kali: tersungkur ke depan (neglect)', () => {
+  const { sim } = play((n) => ({ leg: n % 2 ? 'RF' : 'LF', wait: 0.6 }), { maxSteps: 10 });
+  assert.equal(sim.mode, 'fallen');
+  assert.equal(sim.fall.causeKey, 'neglect');
+  assert.equal(sim.fall.kind, 'forward');
+  assert.ok(sim.stats.steps <= 5, `harusnya jatuh di sekitar langkah ke-4: ${sim.stats.steps}`);
+});
+
+test('walk normal tidak pernah memicu neglect, termasuk setelah berhenti & mulai dari kaki lain', () => {
+  const { sim, ev } = play((n) => ({ leg: SEQUENCE[(n + (n >= 8 ? 2 : 0)) % 4], wait: n === 7 ? 2.2 : 0.6 }), { maxSteps: 20 });
+  assert.notEqual(sim.fall && sim.fall.causeKey, 'neglect');
+});
+
 test('spam tombol sangat cepat (0.12s, ditahan lama): jatuh karena banyak kaki terangkat', () => {
   const { sim } = play((n) => ({ leg: ['LF', 'RF', 'LH', 'RH'][n % 4], wait: 0.12, hold: 0.8 }), { maxSteps: 200 });
   console.log('       mode', sim.mode, 'langkah', sim.stats.steps, 'penyebab', sim.fall && sim.fall.causeKey);

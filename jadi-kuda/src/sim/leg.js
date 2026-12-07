@@ -12,7 +12,7 @@ export const LIFT_PEAK = 0.24; // tinggi maksimum hoof saat diangkat (m)
 export const RISE_T = 0.2; // detik dari tekan sampai hoof di puncak; lepas sebelum ini = langkah batal
 export const DOWN_T = 0.2; // detik dari lepas sampai hoof menapak
 export const MAX_HOLD = 1.2; // kaki pegal: otomatis menapak kalau ditahan selama ini
-const HOVER = 0.2; // seberapa jauh hoof maju ke depan selama diangkat (m)
+const HOVER = 0.34; // seberapa jauh hoof maju ke depan selama diangkat (m): kaki terayun maju pelan-pelan
 
 // Satu kaki = satu state machine sendiri. Tahan tombol = kaki naik lalu melayang di puncak,
 // lepas = kaki turun & menapak. pos = pusat telapak hoof dalam koordinat dunia (y = 0 saat menapak).
@@ -129,8 +129,8 @@ export class Leg {
       const s = Math.min(1, this.t / RISE_T);
       const e = smoothstep(0, 1, s);
       this.pos.y = LIFT_PEAK * Math.sin((Math.PI / 2) * e);
-      this.pos.x = this.start.x + this.dir.x * HOVER * 0.6 * e;
-      this.pos.z = this.start.z + this.dir.z * HOVER * 0.6 * e;
+      this.pos.x = this.start.x + this.dir.x * HOVER * 0.5 * e;
+      this.pos.z = this.start.z + this.dir.z * HOVER * 0.5 * e;
       this.u = 0.5 * s;
       this.state = s < 0.45 ? LegState.LIFTING : LegState.SWINGING;
       if (s >= 1) {
@@ -139,7 +139,7 @@ export class Leg {
       }
     } else if (this.phase === 'hold') {
       // melayang di puncak, pelan-pelan terus maju sedikit
-      const e = 0.6 + 0.4 * (1 - Math.exp(-this.t / 0.5));
+      const e = 0.5 + 0.5 * (1 - Math.exp(-this.t / 0.45));
       this.pos.y = LIFT_PEAK;
       this.pos.x = this.start.x + this.dir.x * HOVER * e;
       this.pos.z = this.start.z + this.dir.z * HOVER * e;
