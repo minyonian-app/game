@@ -56,41 +56,54 @@
       </div>
 
       <div id="intro" class="overlay">
-        <div class="card">
+        <div class="card pop">
+          <div class="badge"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M11 40V22a13 13 0 0 1 26 0v18h-7.5V22a5.5 5.5 0 0 0-11 0v18z" fill="currentColor"/><circle cx="14.8" cy="33" r="1.7" fill="#f7efdc"/><circle cx="14.8" cy="26" r="1.7" fill="#f7efdc"/><circle cx="33.2" cy="33" r="1.7" fill="#f7efdc"/><circle cx="33.2" cy="26" r="1.7" fill="#f7efdc"/></svg></div>
           <div class="eyebrow">Four Legs Challenge</div>
           <h1>Jadi Kuda</h1>
           <p class="lead">Kamu adalah kuda. Kamu cuma bisa jalan kalau kamu sendiri yang atur keempat kakimu.</p>
           <ol class="how">
-            <li><b>Tap tombol kaki</b> buat melangkah. Satu tap = satu langkah penuh.</li>
-            <li>Cari sendiri caranya biar kamu bisa jalan tanpa oleng, tersandung, lalu jatuh.</li>
-            <li>Jalan sejauh <b>20 meter</b> tanpa jatuh, lalu <b>dapatkan sertifikat</b> Layak Menjadi Kuda.</li>
+            <li><i>1</i><span><b>Tap tombol kaki</b> buat melangkah. Satu tap = satu langkah penuh.</span></li>
+            <li><i>2</i><span>Cari sendiri caranya biar kamu bisa jalan tanpa oleng, tersandung, lalu jatuh.</span></li>
+            <li><i>3</i><span>Jalan sejauh <b>20 meter</b> tanpa jatuh, lalu <b>dapatkan sertifikat</b> Layak Menjadi Kuda.</span></li>
           </ol>
           <button class="primary" id="b-start"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg><span>MULAI</span></button>
         </div>
       </div>
 
       <div id="pause" class="overlay hidden">
-        <div class="card">
+        <div class="card pop">
           <h2>Jeda</h2>
           <button class="primary" id="b-resume">LANJUT</button>
           <button class="ghost" id="b-restart2">Mulai ulang</button>
         </div>
       </div>
 
-      <div id="over" class="sheet">
-        <div class="eyebrow" id="o-eyebrow">PERINGKAT</div>
-        <h2 id="o-rank">Kamu jatuh</h2>
-        <p id="o-cause" class="cause"></p>
-        <div class="grid">
-          <div><span class="lbl">Skor</span><b id="o-score">0</b></div>
-          <div><span class="lbl">Jarak</span><b id="o-dist">0 m</b></div>
-          <div><span class="lbl">Langkah berhasil</span><b id="o-steps">0</b></div>
+      <div id="over" class="overlay sheet">
+        <div class="card pop">
+          <div class="badge" id="o-badge"><svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M11 40V22a13 13 0 0 1 26 0v18h-7.5V22a5.5 5.5 0 0 0-11 0v18z" fill="currentColor"/><circle cx="14.8" cy="33" r="1.7" fill="#f7efdc"/><circle cx="14.8" cy="26" r="1.7" fill="#f7efdc"/><circle cx="33.2" cy="33" r="1.7" fill="#f7efdc"/><circle cx="33.2" cy="26" r="1.7" fill="#f7efdc"/></svg></div>
+          <div class="eyebrow" id="o-eyebrow">PERINGKAT</div>
+          <h2 id="o-rank">Kamu jatuh</h2>
+          <p id="o-cause" class="cause"></p>
+          <div class="grid">
+            <div><span class="lbl">Skor</span><b id="o-score">0</b></div>
+            <div><span class="lbl">Jarak</span><b id="o-dist">0 m</b></div>
+            <div><span class="lbl">Langkah berhasil</span><b id="o-steps">0</b></div>
+          </div>
+          <button class="primary amber" id="b-cert" hidden>CETAK SERTIFIKAT</button>
+          <button class="primary" id="b-retry">COBA LAGI</button>
         </div>
-        <div id="cert" hidden>
-          <input id="cert-name" type="text" maxlength="16" placeholder="Tulis namamu (1 kata)" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
-          <button class="primary amber" id="b-cert">CETAK SERTIFIKAT</button>
+      </div>
+
+      <div id="cert-pop" class="overlay hidden">
+        <div class="card pop">
+          <div class="eyebrow">SERTIFIKAT</div>
+          <h2>Siapa namamu?</h2>
+          <p class="cause">Satu kata saja, tanpa spasi.</p>
+          <div id="kb-name" class="kb-name"><span id="kb-text"></span><u></u></div>
+          <div id="kb" class="kb"></div>
+          <button class="primary amber" id="b-make" disabled>BUAT SERTIFIKAT</button>
+          <button class="ghost" id="b-cert-cancel">Batal</button>
         </div>
-        <button class="primary" id="b-retry">COBA LAGI</button>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>

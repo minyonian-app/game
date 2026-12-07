@@ -26,7 +26,7 @@ export function rankOf(distance, finished = false) {
   return 'Kamu belum siap jadi kuda!';
 }
 
-import { cleanName, saveCertificate } from './certificate.js';
+import { cleanName, prettyName, saveCertificate } from './certificate.js';
 
 export class UI {
   constructor(h) {
@@ -107,6 +107,13 @@ export class UI {
 
     // --- keyboard ---
     window.addEventListener('keydown', (e) => {
+      if (this.certOpen) {
+        if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          this.certKey(e);
+        }
+        return;
+      }
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (KEYS[k]) {
@@ -139,23 +146,66 @@ export class UI {
     click(document.getElementById('b-resume'), () => h.togglePause());
     click(document.getElementById('b-restart2'), () => h.restart());
     click(document.getElementById('b-retry'), () => h.restart());
-    const nameEl = document.getElementById('cert-name');
-    const certBtn = document.getElementById('b-cert');
-    nameEl.addEventListener('input', () => {
-      nameEl.value = cleanName(nameEl.value);
-      certBtn.disabled = !nameEl.value;
+    // ---- sertifikat: popup nama + keyboard layar (tidak memakai keyboard bawaan HP) ----
+    const pop = document.getElementById('cert-pop');
+    const kb = document.getElementById('kb');
+    const text = document.getElementById('kb-text');
+    const make = document.getElementById('b-make');
+    this.certName = '';
+    this.certOpen = false;
+    const refresh = () => {
+      text.textContent = prettyName(this.certName);
+      make.disabled = !this.certName;
+    };
+    const press = (ch) => {
+      if (ch === '<') this.certName = this.certName.slice(0, -1);
+      else this.certName = cleanName(this.certName + ch);
+      refresh();
+    };
+    for (const row of ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<']) {
+      const d = document.createElement('div');
+      for (const ch of row) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        if (ch === '<') {
+          b.className = 'wide';
+          b.setAttribute('aria-label', 'Hapus');
+          b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zm3.3 3.3L10 10.6l-2.3-2.3-1.4 1.4L8.6 12l-2.3 2.3 1.4 1.4L10 13.4l2.3 2.3 1.4-1.4L11.4 12l2.3-2.3z" fill="currentColor"/></svg>';
+        } else b.textContent = ch;
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          press(ch);
+        });
+        d.appendChild(b);
+      }
+      kb.appendChild(d);
+    }
+    const setOpen = (o) => {
+      this.certOpen = o;
+      pop.classList.toggle('hidden', !o);
+    };
+    click(document.getElementById('b-cert'), () => {
+      this.certName = '';
+      refresh();
+      setOpen(true);
     });
-    certBtn.disabled = true;
-    click(certBtn, async () => {
-      const name = cleanName(nameEl.value);
-      if (!name) return nameEl.focus();
-      certBtn.disabled = true;
+    click(document.getElementById('b-cert-cancel'), () => setOpen(false));
+    click(make, async () => {
+      if (!this.certName) return;
+      make.disabled = true;
       try {
-        await saveCertificate(name);
+        await saveCertificate(this.certName);
+        setOpen(false);
       } finally {
-        certBtn.disabled = !nameEl.value;
+        refresh();
       }
     });
+    this.certKey = (e) => {
+      if (e.key === 'Escape') return setOpen(false);
+      if (e.key === 'Enter') return make.click();
+      if (e.key === 'Backspace') return press('<');
+      if (/^\p{L}$/u.test(e.key)) press(e.key);
+    };
   }
 
   // ---------- Feedback ----------
@@ -204,7 +254,8 @@ export class UI {
     $('o-score').textContent = r.score.toLocaleString('id-ID');
     $('o-dist').textContent = `${r.distance.toFixed(1)} m`;
     $('o-steps').textContent = r.steps;
-    document.getElementById('cert').hidden = !r.finished;
+    document.getElementById('b-cert').hidden = !r.finished;
+    this.el.over.classList.toggle('win', !!r.finished);
     this.el.over.classList.add('show');
   }
 
