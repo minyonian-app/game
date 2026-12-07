@@ -1,0 +1,19 @@
+{
+  "name": "horse-simulator-four-legs-challenge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Horse Simulator: Four Legs Challenge — game browser 3D, kontrol manual empat kaki kuda.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node test/sim.test.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}
