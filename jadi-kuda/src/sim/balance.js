@@ -1,4 +1,4 @@
-import { CFG, GEO } from '../config.js';
+import { CFG, GEO, DIAGONAL } from '../config.js';
 import { clamp, supportMargin } from './mathutil.js';
 
 export const LEVELS = [
@@ -24,6 +24,7 @@ export class Balance {
   }
 
   reset() {
+    this.trot = false; // trot: dua kaki diagonal di udara itu normal
     this.S = 100; // yang tampil: min(base, plafon sesaat)
     this.base = 100; // kondisi keseimbangan yang menetap: turun karena salah langkah, naik hanya karena langkah bagus
     this.com = { x: 0, z: 0, vx: 0, vz: 0 }; // pergeseran pusat massa relatif posisi diam
@@ -81,9 +82,11 @@ export class Balance {
 
     let over = 0;
     for (const f of feet) over += f.over;
-    this.penAir = AIR_PENALTY[Math.min(this.air, 4)];
+    const air = feet.filter((f) => !f.contact);
+    const diag = this.trot && air.length === 2 && DIAGONAL[air[0].id] === air[1].id;
+    this.penAir = diag ? 0 : AIR_PENALTY[Math.min(this.air, 4)];
     this.penOver = Math.min(60, over * 150);
-    this.penCom = this.air <= 2 ? clamp((0.03 - this.margin) / 0.1, 0, 1) * (this.air === 2 ? 25 : 40) : 0;
+    this.penCom = diag ? 0 : this.air <= 2 ? clamp((0.03 - this.margin) / 0.1, 0, 1) * (this.air === 2 ? 25 : 40) : 0;
     this.ceiling = clamp(100 - (this.penAir + this.penOver + this.penCom), 0, 100);
 
     // kondisi menetap tidak pulih sendiri (recoverRate default 0): berdiri diam tidak memperbaiki

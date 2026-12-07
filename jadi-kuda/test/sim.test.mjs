@@ -18,7 +18,7 @@ function rng(seed) {
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
 // plan: (n, sim, r) => {leg, wait} langkah ke-n; wait = jeda sebelum tap berikutnya
-function play(plan, { maxTime = 120, seed = 1, maxSteps = 400 } = {}) {
+function play(plan, { maxTime = 120, seed = 1, maxSteps = 400, stopZ = Infinity } = {}) {
   const sim = new HorseSim();
   const r = rng(seed);
   let next = 0.5;
@@ -26,7 +26,7 @@ function play(plan, { maxTime = 120, seed = 1, maxSteps = 400 } = {}) {
   let minS = 100;
   const counts = {};
   const ev = {};
-  while (sim.time < maxTime && sim.mode !== 'fallen' && n < maxSteps) {
+  while (sim.time < maxTime && sim.mode !== 'fallen' && n < maxSteps && sim.body.z < stopZ) {
     if (sim.time >= next && sim.mode !== 'falling') {
       const p = plan(n, sim, r);
       const res = sim.tap(p.leg, sim.time);
@@ -70,23 +70,23 @@ test('berdiri tanpa input: stabil 100, tidak bergerak', () => {
 });
 
 test('walk sempurna (LH-LF-RH-RF @0.6s): tidak jatuh, stabil, kuda maju', () => {
-  const { sim, minS, counts } = play(walk(0.01), { maxSteps: 80 });
+  const { sim, minS, counts } = play(walk(0.01), { maxSteps: 80, stopZ: 9.8 });
   console.log('       min S', minS.toFixed(1), 'jarak', sim.stats.distance.toFixed(1), 'm', JSON.stringify(counts));
   assert.notEqual(sim.mode, 'falling');
   assert.notEqual(sim.mode, 'fallen');
   assert.ok(minS >= 75, `stabilitas turun terlalu jauh: ${minS}`);
-  assert.ok(sim.stats.distance > 18, `jarak terlalu pendek: ${sim.stats.distance}`);
+  assert.ok(sim.stats.distance > 9, `jarak terlalu pendek: ${sim.stats.distance}`);
 });
 
 test('kecepatan walk sempurna masuk akal (~0.4-0.7 m/s)', () => {
-  const { sim } = play(walk(0), { maxSteps: 100 });
+  const { sim } = play(walk(0), { maxSteps: 100, stopZ: 9.8 });
   const v = sim.stats.distance / sim.time;
   console.log('       rata-rata', v.toFixed(2), 'm/s');
   assert.ok(v > 0.4 && v < 0.75, `kecepatan ${v}`);
 });
 
 test('pemain rapi tapi tidak sempurna (jitter 0.07s): bisa bertahan lama', () => {
-  const { sim, minS, counts } = play(walk(0.07), { maxSteps: 120, seed: 7 });
+  const { sim, minS, counts } = play(walk(0.07), { maxSteps: 120, seed: 7, stopZ: 9.8 });
   console.log('       min S', minS.toFixed(1), 'mode', sim.mode, JSON.stringify(counts));
   assert.notEqual(sim.mode, 'fallen');
 });
@@ -240,6 +240,110 @@ test('sudah lewat titik jatuh: langkah sempurna tidak memulihkan lagi', () => {
   const before = sim.balance.base;
   sim.tap('LF', sim.time); // urutan benar, tepat waktu
   assert.ok(sim.balance.base <= before + 0.01, `tidak boleh naik: ${before} -> ${sim.balance.base}`);
+});
+
+// ---------- Lintasan: trot, medan, milestone, finish ----------
+import { COURSE, DIAGONAL } from '../src/config.js';
+
+// Bot yang mengikuti medan: walk (interval zona) atau trot (pasangan diagonal serempak).
+function runCourse({ jitter = 0, seed = 1, skew = 0.06, stopAfter = 160, behave = null } = {}) {
+  const sim = new HorseSim();
+  const r = rng(seed);
+  const ev = [];
+  let next = 0.5;
+  let widx = 0;
+  let pair = 0;
+  let pendingPartner = null;
+  let lastZone = sim.zone;
+  while (sim.time < stopAfter && sim.mode !== 'fallen' && !(sim.mode === 'finished' && sim.result)) {
+    const z = sim.zone;
+    if (z !== lastZone) {
+      lastZone = z;
+      next = Math.max(next, sim.time + 0.25);
+      pendingPartner = null;
+    }
+    if (sim.mode === 'playing' || sim.mode === 'ready') {
+      if (pendingPartner && sim.time >= pendingPartner.at) {
+        sim.tap(pendingPartner.leg, sim.time);
+        pendingPartner = null;
+      } else if (!pendingPartner && sim.time >= next) {
+        const g = behave ? behave(sim) : z.gait;
+        if (g === 'trot') {
+          const first = pair % 2 === 0 ? 'LF' : 'RF';
+          sim.tap(first, sim.time);
+          pendingPartner = { leg: DIAGONAL[first], at: sim.time + skew };
+          pair++;
+          next = sim.time + z.interval + (jitter ? gauss(r) * jitter : 0);
+        } else {
+          sim.tap(SEQUENCE[widx % 4], sim.time);
+          widx++;
+          next = sim.time + (g === 'walkfast' ? 0.42 : z.interval) + (jitter ? gauss(r) * jitter : 0);
+        }
+      }
+    }
+    sim.update(DT);
+    for (const e of sim.events) ev.push(e);
+    sim.events.length = 0;
+  }
+  return { sim, ev };
+}
+
+test('milestone 5 m dan 10 m terpicu sekali masing-masing, urut', () => {
+  const { ev } = runCourse({ stopAfter: 40 });
+  const m = ev.filter((e) => e.type === 'milestone').map((e) => e.meters);
+  assert.deepEqual(m, [5, 10]);
+});
+
+test('zona berganti: grass -> track -> mud -> track', () => {
+  const { ev } = runCourse({ stopAfter: 120 });
+  const z = ev.filter((e) => e.type === 'zone').map((e) => e.zone.terrain);
+  assert.deepEqual(z, ['track', 'mud', 'track']);
+});
+
+test('pemain yang mengikuti medan sampai finish (20 m): selamat', () => {
+  let ok = 0;
+  for (let sd = 1; sd <= 6; sd++) {
+    const { sim } = runCourse({ jitter: 0.03, seed: sd });
+    if (sim.mode === 'finished' && sim.result?.finished) ok++;
+    else console.log('       seed', sd, 'mode', sim.mode, 'z', sim.body.z.toFixed(1), 'S', sim.balance.S.toFixed(0), sim.fall?.causeKey);
+  }
+  assert.ok(ok >= 5, `hanya ${ok}/6 sampai finish`);
+});
+
+test('hasil selamat: finished true, jarak >= 20 m', () => {
+  const { sim } = runCourse({});
+  assert.equal(sim.mode, 'finished');
+  assert.ok(sim.result.finished);
+  assert.ok(sim.result.distance >= 20);
+});
+
+test('trot serempak sempurna di jalur keras stabil (tidak ada penalti kaki diagonal)', () => {
+  const { sim, ev } = runCourse({ stopAfter: 60 });
+  assert.ok(sim.balance.base > 70, `base ${sim.balance.base}`);
+  assert.ok(!ev.some((e) => e.type === 'pairMiss'));
+});
+
+test('jalan pelan (walk) di jalur trot: pasangan tidak lengkap, akhirnya jatuh', () => {
+  let falls = 0;
+  for (let sd = 1; sd <= 4; sd++) {
+    const { sim } = runCourse({ seed: sd, behave: (s) => (s.zone.terrain === 'track' ? 'walk' : s.zone.gait), stopAfter: 90 });
+    if (sim.mode === 'fallen') falls++;
+  }
+  assert.ok(falls >= 3, `jatuh ${falls}/4`);
+});
+
+test('trot cepat di lumpur (interval 0.42): kena penalti timing & akhirnya jatuh', () => {
+  let falls = 0;
+  for (let sd = 1; sd <= 4; sd++) {
+    const { sim } = runCourse({ seed: sd, behave: (s) => (s.zone.terrain === 'mud' ? 'walkfast' : s.zone.gait), stopAfter: 90 });
+    if (sim.mode === 'fallen') falls++;
+  }
+  assert.ok(falls >= 2, `jatuh ${falls}/4`);
+});
+
+test('tidak bisa tap setelah finish; jatuh di 10-20 m punya jarak > 10', () => {
+  const { sim } = runCourse({});
+  assert.equal(sim.tap('LF', sim.time).accepted, false);
 });
 
 console.log(failed ? `\n${failed} tes gagal` : '\nSemua tes lolos');

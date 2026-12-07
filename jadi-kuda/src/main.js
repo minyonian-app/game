@@ -4,6 +4,7 @@ import { HorseModel } from './horseModel.js';
 import { World } from './world.js';
 import { Sfx } from './audio.js';
 import { UI } from './ui.js';
+import { Confetti } from './confetti.js';
 import { CFG, LEG_INFO } from './config.js';
 
 const LEG_NAME = { LF: 'Depan Kiri', RF: 'Depan Kanan', LH: 'Belakang Kiri', RH: 'Belakang Kanan' };
@@ -23,6 +24,7 @@ const sim = new HorseSim();
 const horse = new HorseModel();
 world.scene.add(horse.root);
 const sfx = new Sfx();
+const confetti = new Confetti(stage);
 
 // iOS hanya membuka audio dari touchend/click (pointerdown tidak cukup): pasang di seluruh halaman
 for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, () => sfx.unlock(), { passive: true });
@@ -69,6 +71,7 @@ const handlers = {
     game.wasLow = false;
     ui.setPaused(false);
     ui.hideResult();
+    confetti.clear();
     if (!game.started) return;
     sfx.unlock();
     world.snapCamera(sim.body);
@@ -112,6 +115,24 @@ function processEvents() {
         world.shake(0.6);
         navigator.vibrate?.([60, 40, 90]);
         ui.toast('FALLEN', 'KAMU JATUH', 'Kamu kehilangan keseimbangan');
+        break;
+      case 'milestone':
+        sfx.cheer(false);
+        confetti.burst(false);
+        navigator.vibrate?.([20, 30, 20]);
+        ui.toast('MILESTONE', `SUDAH ${ev.meters} METER!`, ev.meters >= 10 ? 'Perhatikan medan di depanmu' : 'Teruslah berjalan', true);
+        break;
+      case 'pairMiss':
+        sfx.reject();
+        ui.toast('BAD', 'BAD STEP', '');
+        break;
+      case 'finish':
+        sfx.cheer(true);
+        sfx.snort();
+        confetti.burst(true);
+        setTimeout(() => confetti.burst(true), 650);
+        navigator.vibrate?.([30, 40, 30, 40, 80]);
+        ui.toast('MILESTONE', 'FINISH!', 'Kamu siap jadi Kuda!', true);
         break;
       case 'impact':
         sfx.impact(ev.power);

@@ -36,6 +36,23 @@ export const LEG_INFO = {
   RH: { fore: false, side: -1, name: 'Belakang Kanan', color: '#8b7bff' },
 };
 
+// Lintasan: medan menentukan gaya jalan. grass/mud = walk four-beat (mud lebih lambat), track = trot (pasangan diagonal).
+export const COURSE = {
+  milestones: [5, 10],
+  finish: 20,
+  zones: [
+    { from: 0, to: 10, gait: 'walk', interval: CFG.stepInterval, terrain: 'grass' },
+    { from: 10, to: 13.5, gait: 'trot', interval: 0.42, terrain: 'track' },
+    { from: 13.5, to: 16.5, gait: 'walk', interval: 0.85, terrain: 'mud' },
+    { from: 16.5, to: 21, gait: 'trot', interval: 0.42, terrain: 'track' },
+  ],
+  pairWindow: 0.24, // pasangan diagonal harus ditap dalam jeda segini
+  pairPerfect: 0.11,
+};
+export const zoneAt = (z) => COURSE.zones.find((q) => z >= q.from && z < q.to) || COURSE.zones[COURSE.zones.length - 1];
+
+export const DIAGONAL = { LF: 'RH', RH: 'LF', RF: 'LH', LH: 'RF' };
+
 export const LEG_IDS = ['LF', 'RF', 'LH', 'RH'];
 
 // Geometri badan (dipakai sim + model). Kuda menghadap +Z, kiri = +X.

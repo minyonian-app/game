@@ -1,4 +1,4 @@
-import { CFG, GEO, LEG_IDS, SEQUENCE } from '../config.js';
+import { CFG, COURSE, GEO, LEG_IDS, SEQUENCE, zoneAt } from '../config.js';
 import { Leg } from './leg.js';
 import { GaitJudge } from './gait.js';
 import { Balance, levelOf } from './balance.js';
@@ -8,6 +8,8 @@ import { clamp, lerp, smoothstep } from './mathutil.js';
 const SOFT_LIMIT = 0.62; // badan tidak boleh maju lebih jauh dari ini selama ada kaki menapak yang tertinggal
 const COMFORT = 0.47; // lewat dari ini = kaki dianggap tertinggal / terlalu teregang
 const HARD_LIMIT = 0.66; // kaki yang masih menapak diseret supaya tidak melewati batas jangkauan sendi
+const TROT_ADV = 0.23; // maju per tap saat trot (satu pasangan = 0.46 m)
+const TROT_REACH = 1.15;
 const WARMUP = [0.45, 0.45, 0.45, 0.7, 0.85]; // 4 langkah pertama: kaki belum "berbaris", badan maju pelan
 const STUMBLE_T = 0.9;
 const TIP_POINT = 18; // keseimbangan menetap di bawah ini = sudah lewat titik jatuh, langkah tidak bisa memulihkan
@@ -67,7 +69,12 @@ export class HorseSim {
     this.balance.reset();
     this.events.length = 0;
 
-    this.mode = 'ready'; // ready -> playing -> falling -> fallen
+    this.mode = 'ready'; // ready -> playing -> falling -> fallen | finished
+    this.zone = zoneAt(0);
+    this.milestone = 0; // berapa milestone jarak yang sudah terlewati
+    this.finishT = 0;
+    this.judge.setGait(this.zone.gait, this.zone.interval);
+    this.balance.trot = false;
     this.time = 0;
     this.body = { x: 0, z: 0, yaw: 0, yawVel: 0, pending: 0, speed: 0 };
     this.stats = { steps: 0, okSteps: 0, perfect: 0, good: 0, bad: 0, distance: 0, score: 0, streak: 0, bestStreak: 0 };
@@ -139,8 +146,9 @@ export class HorseSim {
     st.score = Math.max(0, st.score + q.points * (q.points > 0 ? mul : 1));
 
     // --- maju: hanya sebesar langkah yang valid, dibatasi kaki yang tertinggal ---
-    const warm = WARMUP[Math.min(st.steps, WARMUP.length)] ?? 1;
-    const a = (2 * CFG.reach) / 3; // jarak maju badan per langkah (4 langkah = 1 stride)
+    const trot = this.judge.gait === 'trot';
+    const warm = trot ? 1 : WARMUP[Math.min(st.steps, WARMUP.length)] ?? 1;
+    const a = trot ? TROT_ADV : (2 * CFG.reach) / 3; // jarak maju badan per langkah (walk: 4 langkah = 1 stride, trot: 2 langkah = 1 pasangan)
     const want = a * q.adv * warm;
     const adv = clamp(want, 0, Math.max(0, this.advanceSlack(leg)));
     b.pending += adv;
@@ -149,7 +157,7 @@ export class HorseSim {
     const side = leg.side;
     const lateral = r.reason === 'order' ? -side * 0.1 : 0; // salah urutan: kaki mendarat menyilang ke dalam
     const lx = leg.home.x + lateral;
-    const lz = leg.home.z + CFG.reach * q.reach;
+    const lz = leg.home.z + CFG.reach * (trot ? TROT_REACH : 1) * q.reach;
     const c = Math.cos(b.yaw);
     const s = Math.sin(b.yaw);
     const px = b.x + s * b.pending;
@@ -215,7 +223,7 @@ export class HorseSim {
       }
     }
 
-    if (this.mode === 'playing') this.advanceBody(dt, true);
+    if (this.mode === 'playing' || this.mode === 'finished') this.advanceBody(dt, this.mode === 'playing');
     this.computeFrames();
     this.constrainFeet();
 
@@ -224,14 +232,20 @@ export class HorseSim {
     for (const k in this.cause) this.cause[k] *= Math.exp(-dt / 4);
     const feet = LEG_IDS.map((id) => {
       const l = this.legs[id];
-      return { contact: l.contact, x: l.local.x, z: l.local.z, over: l.over };
+      return { id, contact: l.contact, x: l.local.x, z: l.local.z, over: l.over };
     });
     this.balance.update(dt, feet, this.body.speed);
     this.cause.overlap += this.balance.penAir * dt;
     this.cause.lag += this.balance.penOver * dt;
     this.cause.com += this.balance.penCom * dt;
 
+    if (this.mode === 'finished') {
+      this.finishT += dt;
+      if (this.finishT > 1.8 && !this.result) this.finishRun(true);
+    }
+
     if (this.mode === 'playing') {
+      this.updateCourse();
       const S = this.balance.S;
       if (this.stumble.cool > 0) this.stumble.cool -= dt;
       if (S < 40 && this.prevS >= 40 && !this.stumble.active && this.stumble.cool <= 0) this.startStumble();
@@ -250,7 +264,7 @@ export class HorseSim {
     b.speed = move / dt;
     b.x += Math.sin(b.yaw) * move;
     b.z += Math.cos(b.yaw) * move;
-    this.stats.distance += move;
+    this.stats.distance = Math.max(this.stats.distance, b.z);
     if (drive) this.stats.score += move * 10;
     // arah jalan kembali lurus pelan-pelan setelah langkah yang tidak sinkron
     b.yawVel += (-3.0 * b.yaw - 2.4 * b.yawVel) * dt;
@@ -295,6 +309,43 @@ export class HorseSim {
         l.local.z = lz;
       }
       l.pos.y = 0;
+    }
+  }
+
+  // ---------- Lintasan: milestone, medan, finish ----------
+  updateCourse() {
+    const z = this.body.z;
+    const zone = zoneAt(z);
+    if (zone !== this.zone) {
+      this.zone = zone;
+      this.judge.setGait(zone.gait, zone.interval);
+      this.balance.trot = zone.gait === 'trot';
+      this.run = { group: null, n: 0 };
+      this.events.push({ type: 'zone', zone });
+    }
+    while (this.milestone < COURSE.milestones.length && z >= COURSE.milestones[this.milestone]) {
+      this.events.push({ type: 'milestone', meters: COURSE.milestones[this.milestone] });
+      this.milestone++;
+    }
+    // trot: tap pertama sebuah pasangan tidak disusul pasangan diagonalnya
+    if (this.judge.pairExpired(this.time)) {
+      const hit = 14 * (1 + 0.35 * this.recentMistakes) * CFG.penaltyScale;
+      this.balance.hit(hit);
+      this.cause.timing += hit;
+      this.recentMistakes += 0.6;
+      this.stats.bad++;
+      this.stats.streak = 0;
+      this.stats.score = Math.max(0, this.stats.score - 20);
+      this.body.yawVel += (Math.sin(this.time * 17.3) > 0 ? 1 : -1) * 0.1;
+      this.nodVel += 1.0;
+      this.events.push({ type: 'pairMiss' });
+    }
+    if (z >= COURSE.finish) {
+      this.mode = 'finished';
+      this.finishT = 0;
+      this.stumble.active = false;
+      this.balance.boost(100);
+      this.events.push({ type: 'finish' });
     }
   }
 
@@ -382,15 +433,16 @@ export class HorseSim {
     this.body.speed = 0;
   }
 
-  finishRun() {
+  finishRun(won = false) {
     const st = this.stats;
     this.result = {
+      finished: won,
       score: Math.round(st.score),
       steps: st.okSteps,
       totalSteps: st.steps,
       distance: st.distance,
-      cause: CAUSE_TEXT[this.fall.causeKey],
-      causeKey: this.fall.causeKey,
+      cause: won ? 'Kamu berhasil melewati semua medan sampai garis finish.' : CAUSE_TEXT[this.fall.causeKey],
+      causeKey: won ? null : this.fall.causeKey,
       bestStreak: st.bestStreak,
       perfect: st.perfect,
     };

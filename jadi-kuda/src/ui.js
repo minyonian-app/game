@@ -19,8 +19,9 @@ const FILL = [
 ];
 
 // Peringkat dari jarak sebelum jatuh
-export function rankOf(distance) {
-  if (distance > 10) return 'Kamu siap jadi Kuda!';
+export function rankOf(distance, finished = false) {
+  if (finished) return 'Kamu siap jadi Kuda!';
+  if (distance >= 10) return 'Kamu hampir siap jadi Kuda!';
   if (distance >= 5) return 'Kamu mulai terbiasa jadi kuda!';
   return 'Kamu belom siap jadi kuda!';
 }
@@ -139,13 +140,14 @@ export class UI {
   }
 
   // ---------- Feedback ----------
-  toast(kind, title, sub = '') {
+  toast(kind, title, sub = '', long = false) {
     const t = this.el.toast;
     this.el.toastT.textContent = title;
     this.el.toastS.textContent = sub;
     t.className = `k-${kind}`;
     void t.offsetWidth; // restart animasi
     t.classList.add('show');
+    t.classList.toggle('long', long);
   }
 
   reject(id) {
@@ -177,7 +179,8 @@ export class UI {
 
   showResult(r) {
     const $ = (id) => document.getElementById(id);
-    $('o-rank').textContent = rankOf(r.distance);
+    $('o-rank').textContent = rankOf(r.distance, r.finished);
+    $('o-eyebrow').textContent = r.finished ? 'SELAMAT' : 'PERINGKAT';
     $('o-cause').textContent = r.cause;
     $('o-score').textContent = r.score.toLocaleString('id-ID');
     $('o-dist').textContent = `${r.distance.toFixed(1)} m`;

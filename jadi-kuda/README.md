@@ -62,3 +62,12 @@ Kuda dibangun procedural dengan rig sendiri, bukan file GLB. Tiap kaki rantai se
 
 - Simulasi fixed timestep 120 Hz, rendering requestAnimationFrame.
 - Tap diproses lewat `pointerdown` (tanpa delay 300 ms), `touch-action` dan handler gesture mencegah zoom iOS.
+
+
+## Lintasan 20 m
+
+- 0-10 m: rumput, jalan four-beat walk.
+- 5 m dan 10 m: gerbang + confetti + info jarak.
+- 10-13.5 m jalur pasir (trot: sepasang kaki diagonal LF+RH, lalu RF+LH, ditap hampir bersamaan), 13.5-16.5 m lumpur (walk pelan, interval ~0.85 s), 16.5-20 m jalur pasir lagi. Medan jadi satu-satunya petunjuk gaya jalan.
+- 20 m: garis finish, layar "SELAMAT - Kamu siap jadi Kuda!". Jatuh di 10-20 m: "Kamu hampir siap jadi Kuda!".
+- Tuning ada di `COURSE` di `src/config.js` (zona, interval, jendela pasangan).

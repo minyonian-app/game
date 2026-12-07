@@ -236,11 +236,15 @@ button {
 #toast.show {
   animation: toast 0.95s ease-out forwards;
 }
+#toast.show.long {
+  animation-duration: 2.6s;
+}
 #toast.k-PERFECT b { color: #ffe066; }
 #toast.k-GOOD b { color: #a6ee8c; }
 #toast.k-BAD b { color: #ff9a8a; }
 #toast.k-STUMBLE b { color: #ffbd5c; }
 #toast.k-FALLEN b { color: #ff7a7a; }
+#toast.k-MILESTONE b { color: #ffe066; font-size: 30px; }
 #toast.k-INFO b { color: #fff; font-size: 18px; }
 @keyframes toast {
   0% { opacity: 0; transform: translateY(8px) scale(0.9); }

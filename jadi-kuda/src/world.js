@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, damp } from './sim/mathutil.js';
+import { COURSE } from './config.js';
 
 const CHUNK_LEN = 30;
 const CHUNKS = 8;
@@ -53,6 +54,129 @@ function makeGrassTexture() {
   return tex;
 }
 
+function makeLaneTexture(kind) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const g = c.getContext('2d');
+  const rnd = rngFrom(kind === 'mud' ? 91 : 53);
+  if (kind === 'track') {
+    g.fillStyle = '#dcc08a';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = `hsla(${34 + rnd() * 8}, ${35 + rnd() * 20}%, ${48 + rnd() * 30}%, 0.35)`;
+      g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 2.5, 1 + rnd() * 2.5);
+    }
+    // panah ke depan (arah +Z = atas tekstur setelah rotasi plane)
+    g.fillStyle = 'rgba(255,248,225,0.55)';
+    for (const cx of [S * 0.32, S * 0.68]) {
+      g.beginPath();
+      g.moveTo(cx, S * 0.18);
+      g.lineTo(cx + 26, S * 0.46);
+      g.lineTo(cx + 12, S * 0.46);
+      g.lineTo(cx, S * 0.34);
+      g.lineTo(cx - 12, S * 0.46);
+      g.lineTo(cx - 26, S * 0.46);
+      g.closePath();
+      g.fill();
+    }
+    g.fillStyle = 'rgba(255,248,225,0.4)';
+    g.fillRect(S * 0.05, 0, 5, S);
+    g.fillRect(S * 0.95 - 5, 0, 5, S);
+  } else {
+    g.fillStyle = '#5d4326';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = `hsla(${24 + rnd() * 8}, ${35 + rnd() * 15}%, ${16 + rnd() * 14}%, 0.5)`;
+      g.beginPath();
+      g.arc(rnd() * S, rnd() * S, 1 + rnd() * 4, 0, 6.3);
+      g.fill();
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = rnd() * S;
+      const y = rnd() * S;
+      const rx = 14 + rnd() * 30;
+      const ry = 8 + rnd() * 14;
+      const grad = g.createRadialGradient(x, y, 2, x, y, rx);
+      grad.addColorStop(0, 'rgba(120,98,70,0.9)');
+      grad.addColorStop(1, 'rgba(70,50,28,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, 0, 0, 6.3);
+      g.fill();
+    }
+    // jejak tapal kuda
+    g.fillStyle = 'rgba(30,18,8,0.45)';
+    for (let i = 0; i < 8; i++) {
+      g.beginPath();
+      g.ellipse(rnd() * S, rnd() * S, 7, 5, rnd() * 3, 0, 6.3);
+      g.fill();
+    }
+  }
+  // tepi kiri/kanan memudar ke rumput
+  g.globalCompositeOperation = 'destination-in';
+  const grad = g.createLinearGradient(0, 0, S, 0);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(0.1, 'rgba(0,0,0,1)');
+  grad.addColorStop(0.9, 'rgba(0,0,0,1)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeBannerTexture(text, finish) {
+  const w = finish ? 1024 : 512;
+  const h = finish ? 190 : 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = finish ? '#1f1f2b' : '#ffb703';
+  g.fillRect(0, 0, w, h);
+  if (finish) {
+    const n = 8;
+    const cell = 24;
+    for (let i = 0; i < w / cell; i++) {
+      for (let j = 0; j < n; j++) {
+        if ((i + j) % 2) continue;
+        g.fillStyle = '#fff';
+        if (j === 0) g.fillRect(i * cell, 0, cell, 14);
+        if (j === 1) g.fillRect(i * cell, h - 14, cell, 14);
+      }
+    }
+  }
+  g.fillStyle = finish ? '#ffe066' : '#3a2a00';
+  g.font = `800 ${finish ? 110 : 76}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, w / 2, h / 2 + 4);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeCheckerTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 16; i++) {
+    for (let j = 0; j < 4; j++) {
+      g.fillStyle = (i + j) % 2 ? '#fff' : '#222';
+      g.fillRect(i * 16, j * 16, 16, 16);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class World {
   constructor(renderer) {
     this.renderer = renderer;
@@ -76,6 +200,7 @@ export class World {
     this.buildGround();
     this.buildFar();
     this.buildChunks();
+    this.buildCourse();
     this.buildPuffs();
   }
 
@@ -245,7 +370,9 @@ export class World {
       const nT = 420;
       const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, nT);
       for (let i = 0; i < nT; i++) {
-        dummy.position.set((rnd() - 0.5) * 36, 0, rnd() * CHUNK_LEN);
+        let tx = (rnd() - 0.5) * 36;
+        if (Math.abs(tx) < 3.4) tx += Math.sign(tx || 1) * 3.4;
+        dummy.position.set(tx, 0, rnd() * CHUNK_LEN);
         dummy.rotation.set((rnd() - 0.5) * 0.4, rnd() * 6, (rnd() - 0.5) * 0.4);
         const s = 0.7 + rnd() * 1.1;
         dummy.scale.set(s, s * (0.8 + rnd() * 0.8), s);
@@ -259,7 +386,9 @@ export class World {
       const nF = 120;
       const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, nF);
       for (let i = 0; i < nF; i++) {
-        dummy.position.set((rnd() - 0.5) * 30, 0.06, rnd() * CHUNK_LEN);
+        let fx = (rnd() - 0.5) * 30;
+        if (Math.abs(fx) < 3.4) fx += Math.sign(fx || 1) * 3.4;
+        dummy.position.set(fx, 0.06, rnd() * CHUNK_LEN);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(0.8 + rnd() * 0.6);
         dummy.updateMatrix();
@@ -273,6 +402,70 @@ export class World {
       this.scene.add(g);
       this.chunks.push(g);
     }
+  }
+
+  // ---------- Lintasan: medan, gerbang jarak, finish ----------
+  buildCourse() {
+    this.course = new THREE.Group();
+    const W = 8; // lebar jalur (m)
+    const mats = {
+      track: makeLaneTexture('track'),
+      mud: makeLaneTexture('mud'),
+    };
+    for (const z of COURSE.zones) {
+      if (z.terrain === 'grass') continue;
+      const len = Math.min(z.to, COURSE.finish + 1.5) - z.from;
+      const tex = mats[z.terrain].clone();
+      tex.needsUpdate = true;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, len / 2);
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(W, len),
+        new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: z.terrain === 'mud' ? 0.55 : 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(0, 0.012, z.from + len / 2);
+      m.receiveShadow = true;
+      this.course.add(m);
+    }
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.8 });
+    const gate = (zPos, label, { finish = false } = {}) => {
+      const g = new THREE.Group();
+      // posisi tiang di luar jalur & di luar jangkauan kamera supaya tidak menghalangi kuda
+      const half = finish ? 7.2 : 6.6;
+      const h = finish ? 5.4 : 2.7;
+      const bw = finish ? half * 2 + 0.3 : 2.6;
+      const bh = finish ? 1.3 : 1.0;
+      const sides = finish ? [0] : [-1, 1];
+      for (const sx of finish ? [-1, 1] : sides) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, h, 0.24), postMat);
+        post.position.set(sx * half, h / 2, 0.14);
+        post.castShadow = true;
+        g.add(post);
+      }
+      const mat = new THREE.MeshStandardMaterial({ map: makeBannerTexture(label, finish), roughness: 0.9, side: THREE.DoubleSide });
+      for (const sx of sides) {
+        const banner = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
+        banner.rotation.y = Math.PI; // menghadap pemain (datang dari z negatif)
+        banner.position.set(sx * half, finish ? h - bh / 2 - 0.05 : h - bh / 2 - 0.2, 0);
+        banner.castShadow = true;
+        g.add(banner);
+      }
+      // garis di tanah
+      const lw = finish ? 8 : 8;
+      const line = new THREE.Mesh(
+        new THREE.PlaneGeometry(lw, finish ? 0.5 : 0.22),
+        new THREE.MeshStandardMaterial({ map: finish ? makeCheckerTexture() : null, color: finish ? 0xffffff : 0xfff3c4, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+      );
+      line.rotation.x = -Math.PI / 2;
+      line.position.y = 0.02;
+      g.add(line);
+      g.position.z = zPos;
+      this.course.add(g);
+    };
+    for (const m of COURSE.milestones) gate(m, `${m} METER`);
+    gate(COURSE.finish, 'FINISH', { finish: true });
+    this.scene.add(this.course);
   }
 
   buildPuffs() {

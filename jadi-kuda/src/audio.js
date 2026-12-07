@@ -209,6 +209,15 @@ export class Sfx {
     this.snort();
   }
 
+  // fanfare pendek untuk milestone / finish
+  cheer(big = false) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    const notes = big ? [523, 659, 784, 1047, 1319] : [659, 880, 1175];
+    notes.forEach((f, i) => this._tone({ t: t + i * 0.09, dur: 0.28, gain: 0.09, type: 'triangle', f0: f }));
+    this._burst({ t, dur: 0.5, gain: 0.12, type: 'highpass', f0: 3000, f1: 6000, q: 0.7, lp: 9000 });
+  }
+
   stumble() {
     if (!this.ready) return;
     const t = this.ctx.currentTime;
