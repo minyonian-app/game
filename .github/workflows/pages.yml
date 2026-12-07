@@ -19,12 +19,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+          cache-dependency-path: jadi-kuda/package-lock.json
+      - name: Build Jadi Kuda
+        working-directory: jadi-kuda
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Susun situs
+        run: |
+          mkdir -p site/jadi-kuda
+          cp -r jadi-kuda/dist/. site/jadi-kuda/
+          cp index.html site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
   deploy:
     needs: build
     runs-on: ubuntu-latest

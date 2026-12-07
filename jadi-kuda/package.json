@@ -1,9 +1,9 @@
 {
-  "name": "horse-simulator-four-legs-challenge",
+  "name": "jadi-kuda",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Horse Simulator: Four Legs Challenge — game browser 3D, kontrol manual empat kaki kuda.",
+  "description": "Jadi Kuda (Four Legs Challenge) — game browser 3D, kontrol manual empat kaki kuda.",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",

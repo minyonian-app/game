@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Anti-zoom: tanpa pinch/double-tap zoom supaya tap berulang di iPhone tidak merusak game -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="theme-color" content="#14231b" />
+    <link rel="icon" href="data:," />
+    <title>Jadi Kuda</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage">
+        <canvas id="gl"></canvas>
+
+        <div id="hud">
+          <div class="row">
+            <div class="pill stats">
+              <div><span class="lbl">Jarak</span><b id="v-dist">0.0 m</b></div>
+              <div><span class="lbl">Langkah</span><b id="v-steps">0</b></div>
+              <div><span class="lbl">Skor</span><b id="v-score">0</b></div>
+            </div>
+            <div class="tools">
+              <button class="tool" id="b-pause" aria-label="Jeda"></button>
+              <button class="tool" id="b-restart" aria-label="Mulai ulang"></button>
+              <button class="tool" id="b-mute" aria-label="Suara"></button>
+            </div>
+          </div>
+          <div class="pill meter">
+            <div class="mrow">
+              <span class="gait" id="v-gait">BERDIRI</span>
+              <span class="mval"><b id="v-stab">100</b><span id="v-level">STABIL</span></span>
+            </div>
+            <div class="track"><div class="fill" id="v-fill"></div></div>
+          </div>
+        </div>
+
+        <div id="toast"><b id="toast-t"></b><span id="toast-s"></span></div>
+      </div>
+
+      <div id="panel">
+        <div id="seq" aria-label="Urutan langkah yang dianjurkan"></div>
+        <div id="rhythm" aria-hidden="true">
+          <span class="lbl">RITME</span>
+          <div class="rtrack">
+            <div class="zone good" id="z-good"></div>
+            <div class="zone perfect" id="z-perfect"></div>
+            <div class="mark" id="r-mark"></div>
+          </div>
+        </div>
+        <div id="pad">
+          <button class="leg" data-leg="LF" style="--c: #ff6b57"><span class="top"><i class="dot"></i><span class="tag">LF</span><kbd>Q</kbd></span><span class="bot"><span class="name">Depan Kiri</span><span class="state">SIAP</span></span></button>
+          <button class="leg" data-leg="RF" style="--c: #2ec4b6"><span class="top"><i class="dot"></i><span class="tag">RF</span><kbd>W</kbd></span><span class="bot"><span class="name">Depan Kanan</span><span class="state">SIAP</span></span></button>
+          <button class="leg" data-leg="LH" style="--c: #ffb703"><span class="top"><i class="dot"></i><span class="tag">LH</span><kbd>A</kbd></span><span class="bot"><span class="name">Belakang Kiri</span><span class="state">SIAP</span></span></button>
+          <button class="leg" data-leg="RH" style="--c: #8b7bff"><span class="top"><i class="dot"></i><span class="tag">RH</span><kbd>S</kbd></span><span class="bot"><span class="name">Belakang Kanan</span><span class="state">SIAP</span></span></button>
+        </div>
+      </div>
+
+      <div id="intro" class="overlay">
+        <div class="card">
+          <div class="eyebrow">Four Legs Challenge</div>
+          <h1>Jadi Kuda</h1>
+          <p class="lead">Kuda ini cuma mau jalan kalau lo yang atur keempat kakinya.</p>
+          <ol class="how">
+            <li><b>Tap tombol kaki</b> buat melangkah. Satu tap = satu langkah penuh.</li>
+            <li>Ikuti pola <b class="seqline">LH → LF → RH → RF</b>, sekitar tiap 0,6 detik.</li>
+            <li>Salah urutan atau meleset dari ritme: kuda oleng, tersandung, lalu jatuh.</li>
+          </ol>
+          <button class="primary" id="b-start">MULAI</button>
+        </div>
+      </div>
+
+      <div id="pause" class="overlay hidden">
+        <div class="card">
+          <h2>Jeda</h2>
+          <button class="primary" id="b-resume">LANJUT</button>
+          <button class="ghost" id="b-restart2">Mulai ulang</button>
+        </div>
+      </div>
+
+      <div id="over" class="sheet">
+        <div class="eyebrow">FALLEN</div>
+        <h2>Kuda jatuh</h2>
+        <p id="o-cause" class="cause"></p>
+        <div class="grid">
+          <div><span class="lbl">Skor</span><b id="o-score">0</b><em id="o-score-best"></em></div>
+          <div><span class="lbl">Jarak</span><b id="o-dist">0 m</b><em id="o-dist-best"></em></div>
+          <div><span class="lbl">Langkah berhasil</span><b id="o-steps">0</b></div>
+          <div><span class="lbl">Streak terbaik</span><b id="o-streak">0</b></div>
+        </div>
+        <button class="primary" id="b-retry">TRY AGAIN</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

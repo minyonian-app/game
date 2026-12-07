@@ -1,4 +1,4 @@
-# Horse Simulator: Four Legs Challenge
+# Jadi Kuda (Four Legs Challenge)
 
 Game browser 3D: lo ngatur keempat kaki kuda satu-satu. Satu tap = satu langkah penuh. Salah urutan atau meleset dari ritme, kuda oleng, tersandung, lalu jatuh.
 
