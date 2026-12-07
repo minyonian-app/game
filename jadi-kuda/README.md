@@ -62,4 +62,3 @@ Kuda dibangun procedural dengan rig sendiri, bukan file GLB. Tiap kaki rantai se
 
 - Simulasi fixed timestep 120 Hz, rendering requestAnimationFrame.
 - Tap diproses lewat `pointerdown` (tanpa delay 300 ms), `touch-action` dan handler gesture mencegah zoom iOS.
-- Best score dan jarak disimpan di localStorage (`hs4l.best`).

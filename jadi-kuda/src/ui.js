@@ -17,28 +17,12 @@ const FILL = [
   [20, '#ff8a3d'],
   [0, '#ff4d4d'],
 ];
-const BEST_KEY = 'hs4l.best';
 
 // Peringkat dari jarak sebelum jatuh
 export function rankOf(distance) {
   if (distance > 10) return 'Kamu siap jadi Kuda!';
   if (distance >= 5) return 'Kamu mulai terbiasa jadi kuda!';
   return 'Kamu belom siap jadi kuda!';
-}
-
-export function loadBest() {
-  try {
-    return { score: 0, distance: 0, ...JSON.parse(localStorage.getItem(BEST_KEY) || '{}') };
-  } catch {
-    return { score: 0, distance: 0 };
-  }
-}
-function saveBest(b) {
-  try {
-    localStorage.setItem(BEST_KEY, JSON.stringify(b));
-  } catch {
-    /* ignore */
-  }
 }
 
 export class UI {
@@ -192,21 +176,12 @@ export class UI {
   }
 
   showResult(r) {
-    const best = loadBest();
-    const newScore = r.score > best.score;
-    const newDist = r.distance > best.distance + 0.05;
-    if (newScore) best.score = r.score;
-    if (newDist) best.distance = r.distance;
-    if (newScore || newDist) saveBest(best);
     const $ = (id) => document.getElementById(id);
     $('o-rank').textContent = rankOf(r.distance);
     $('o-cause').textContent = r.cause;
     $('o-score').textContent = r.score.toLocaleString('id-ID');
     $('o-dist').textContent = `${r.distance.toFixed(1)} m`;
     $('o-steps').textContent = r.steps;
-    $('o-streak').textContent = r.bestStreak;
-    $('o-score-best').textContent = newScore ? 'Rekor baru!' : `Terbaik ${best.score.toLocaleString('id-ID')}`;
-    $('o-dist-best').textContent = newDist ? 'Rekor baru!' : `Terbaik ${best.distance.toFixed(1)} m`;
     this.el.over.classList.add('show');
   }
 

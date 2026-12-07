@@ -453,6 +453,7 @@ h2 { font-size: 26px; }
   flex-direction: column;
   gap: 2px;
 }
+.grid > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .grid .lbl { opacity: 0.6; }
 .grid b {
   font-size: 22px;
