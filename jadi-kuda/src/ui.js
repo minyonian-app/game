@@ -86,40 +86,18 @@ export class UI {
   bind() {
     const h = this.h;
 
-    // --- tombol kaki: tahan = angkat, lepas = napak. Pointer events + pointer capture,
-    // jadi lepas jari di luar tombol tetap terhitung dan banyak jari bisa menahan beberapa kaki.
-    this.holding = new Map(); // leg id -> pointerId / 'key'
-    const down = (id, src) => {
-      if (this.holding.has(id)) return;
-      this.legBtn[id].classList.add('pressed');
-      if (h.press(id)) this.holding.set(id, src);
-      else setTimeout(() => this.legBtn[id].classList.remove('pressed'), 90);
-    };
-    const up = (id, src) => {
-      if (this.holding.get(id) !== src) return;
-      this.holding.delete(id);
-      this.legBtn[id].classList.remove('pressed');
-      h.release(id);
-    };
-    this.releaseAll = () => {
-      for (const [id, src] of [...this.holding]) up(id, src);
-      for (const id of LEG_IDS) this.legBtn[id].classList.remove('pressed');
-    };
+    // --- tombol kaki: pointer events (mouse + touch + pen), tanpa delay 300ms ---
     for (const id of LEG_IDS) {
       const b = this.legBtn[id];
+      const release = () => b.classList.remove('pressed');
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        try {
-          b.setPointerCapture(e.pointerId);
-        } catch {
-          /* ignore */
-        }
-        down(id, e.pointerId);
+        b.classList.add('pressed');
+        h.tap(id);
       });
-      const end = (e) => up(id, e.pointerId);
-      b.addEventListener('pointerup', end);
-      b.addEventListener('pointercancel', end);
-      b.addEventListener('lostpointercapture', end);
+      b.addEventListener('pointerup', release);
+      b.addEventListener('pointercancel', release);
+      b.addEventListener('pointerleave', release);
       b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
       b.addEventListener('contextmenu', (e) => e.preventDefault());
     }
@@ -147,7 +125,8 @@ export class UI {
       if (KEYS[k]) {
         e.preventDefault();
         this.keysDown.add(k);
-        down(KEYS[k], 'key');
+        this.legBtn[KEYS[k]].classList.add('pressed');
+        h.tap(KEYS[k]);
       } else if (k === 'p' || k === 'escape') h.togglePause();
       else if (k === 'r') h.restart();
       else if (k === 'm') h.toggleMute();
@@ -156,11 +135,11 @@ export class UI {
       const k = e.key.toLowerCase();
       if (KEYS[k]) {
         this.keysDown.delete(k);
-        up(KEYS[k], 'key');
+        this.legBtn[KEYS[k]].classList.remove('pressed');
       }
     });
     window.addEventListener('blur', () => {
-      this.releaseAll();
+      for (const id of LEG_IDS) this.legBtn[id].classList.remove('pressed');
       this.keysDown.clear();
     });
 

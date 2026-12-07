@@ -41,29 +41,15 @@ const handlers = {
     ui.hideIntro();
     sfx.snort();
   },
-  // Tombol kaki ditekan: kaki terangkat selama ditahan.
-  press(id) {
+  tap(id) {
     sfx.unlock();
-    if (!game.started || game.paused) return false;
-    const res = sim.press(id, sim.time + game.acc);
+    if (!game.started || game.paused) return;
+    const res = sim.tap(id, sim.time + game.acc);
     if (!res.accepted) {
       if (res.reason === 'busy') {
         ui.reject(id);
         ui.toast('INFO', 'Masih bergerak', `${LEG_NAME[id]} belum mendarat`);
       }
-      return false;
-    }
-    navigator.vibrate?.(6);
-    return true;
-  },
-  // Tombol dilepas: kaki turun dan menapak.
-  release(id) {
-    if (!game.started) return;
-    const res = sim.release(id, sim.time + game.acc);
-    if (!res.accepted) return;
-    if (res.aborted) {
-      ui.reject(id);
-      ui.toast('INFO', 'Tersentak', 'Tahan sedikit lebih lama');
       return;
     }
     ui.flash(id);
@@ -73,11 +59,9 @@ const handlers = {
   togglePause() {
     if (!game.started || sim.mode === 'fallen') return;
     game.paused = !game.paused;
-    if (game.paused) ui.releaseAll();
     ui.setPaused(game.paused);
   },
   restart() {
-    ui.releaseAll();
     sim.reset();
     game.paused = false;
     game.acc = 0;
@@ -116,12 +100,6 @@ function processEvents() {
         break;
       case 'reject':
         sfx.reject();
-        break;
-      case 'abort':
-        sfx.reject();
-        break;
-      case 'tired':
-        ui.toast('INFO', 'Pegal', `${LEG_NAME[ev.leg]} tidak kuat diangkat lama`);
         break;
       case 'stumble':
         sfx.stumble();

@@ -12,8 +12,8 @@ export const CFG = {
   cycleTime,
   stepInterval: num('interval', cycleTime / 4), // jarak ideal antar tap (0.6 s)
   swingDuration: num('swing', 0.35), // lift -> swing -> landing satu kaki
-  tolerance: num('tol', 0.24), // toleransi timing (GOOD)
-  perfectWindow: num('perfect', 0.08), // PERFECT STEP
+  tolerance: num('tol', 0.2), // toleransi timing (GOOD)
+  perfectWindow: num('perfect', 0.07), // PERFECT STEP
   restartGap: num('gap', 1.6), // jeda lebih lama dari ini = ritme dimulai ulang
 
   // Geometri langkah (meter)

@@ -1,6 +1,6 @@
 # Jadi Kuda (Four Legs Challenge)
 
-Game browser 3D: kamu adalah kuda dan mengatur keempat kakimu satu-satu. Tahan tombol = kaki terangkat, lepas = menapak. Salah urutan atau meleset dari ritme, kamu oleng, tersandung, lalu jatuh. Tidak ada petunjuk di layar, pemain eksplor sendiri.
+Game browser 3D: kamu adalah kuda dan mengatur keempat kakimu satu-satu. Tap tombol kaki = satu langkah penuh. Salah urutan atau meleset dari ritme, kamu oleng, tersandung, lalu jatuh. Tidak ada petunjuk di layar, pemain eksplor sendiri.
 
 Portrait 9:16, mobile first (iPhone/Android), tetap jalan di desktop.
 
@@ -61,5 +61,5 @@ Kuda dibangun procedural dengan rig sendiri, bukan file GLB. Tiap kaki rantai se
 ## Catatan teknis
 
 - Simulasi fixed timestep 120 Hz, rendering requestAnimationFrame.
-- Tombol kaki diproses lewat `pointerdown`/`pointerup` + pointer capture (tahan banyak jari) (tanpa delay 300 ms), `touch-action` dan handler gesture mencegah zoom iOS.
+- Tap diproses lewat `pointerdown` (tanpa delay 300 ms), `touch-action` dan handler gesture mencegah zoom iOS.
 - Best score dan jarak disimpan di localStorage (`hs4l.best`).

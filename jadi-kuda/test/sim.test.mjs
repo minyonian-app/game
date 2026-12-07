@@ -17,9 +17,7 @@ function rng(seed) {
 }
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
-// plan: (n, sim, r) => {leg, wait, hold} langkah ke-n. wait = jeda sebelum tekan berikutnya,
-// hold = lama tombol ditahan (default HOLD). Langkah dinilai saat hoof mendarat (lepas + 0.2s).
-const HOLD = 0.35;
+// plan: (n, sim, r) => {leg, wait} langkah ke-n; wait = jeda sebelum tap berikutnya
 function play(plan, { maxTime = 120, seed = 1, maxSteps = 400 } = {}) {
   const sim = new HorseSim();
   const r = rng(seed);
@@ -28,24 +26,12 @@ function play(plan, { maxTime = 120, seed = 1, maxSteps = 400 } = {}) {
   let minS = 100;
   const counts = {};
   const ev = {};
-  const releases = []; // {t, leg}
-  const count = (res) => {
-    const k = res.aborted ? 'ABORT' : res.accepted ? res.kind + (res.reason ? ':' + res.reason : '') : 'REJECT';
-    counts[k] = (counts[k] || 0) + 1;
-  };
-  while (sim.time < maxTime && sim.mode !== 'fallen' && (n < maxSteps || releases.length)) {
-    for (let i = releases.length - 1; i >= 0; i--) {
-      if (sim.time >= releases[i].t) {
-        const res = sim.release(releases[i].leg, sim.time);
-        if (res.accepted) count(res);
-        releases.splice(i, 1);
-      }
-    }
-    if (sim.time >= next && sim.mode !== 'falling' && n < maxSteps) {
+  while (sim.time < maxTime && sim.mode !== 'fallen' && n < maxSteps) {
+    if (sim.time >= next && sim.mode !== 'falling') {
       const p = plan(n, sim, r);
-      const res = sim.press(p.leg, sim.time);
-      if (res.accepted) releases.push({ t: sim.time + (p.hold ?? HOLD), leg: p.leg });
-      else count(res);
+      const res = sim.tap(p.leg, sim.time);
+      const k = res.accepted ? res.kind + (res.reason ? ':' + res.reason : '') : 'REJECT';
+      counts[k] = (counts[k] || 0) + 1;
       n++;
       next = sim.time + p.wait;
     }
@@ -57,10 +43,9 @@ function play(plan, { maxTime = 120, seed = 1, maxSteps = 400 } = {}) {
   return { sim, minS, counts, n, ev };
 }
 
-const walk = (jitter, hold) => (n, sim, r) => ({
+const walk = (jitter) => (n, sim, r) => ({
   leg: SEQUENCE[n % 4],
   wait: CFG.stepInterval + (jitter ? gauss(r) * jitter : 0),
-  hold: hold ?? HOLD,
 });
 
 let failed = 0;
@@ -149,100 +134,34 @@ test('hanya kaki depan bergantian (belakang ditinggal): jatuh', () => {
   assert.equal(sim.mode, 'fallen');
 });
 
-test('kaki depan saja 4 kali: tersungkur ke depan (neglect)', () => {
-  const { sim } = play((n) => ({ leg: n % 2 ? 'RF' : 'LF', wait: 0.6 }), { maxSteps: 10 });
-  assert.equal(sim.mode, 'fallen');
-  assert.equal(sim.fall.causeKey, 'neglect');
-  assert.equal(sim.fall.kind, 'forward');
-  assert.ok(sim.stats.steps <= 5, `harusnya jatuh di sekitar langkah ke-4: ${sim.stats.steps}`);
-});
-
-test('walk normal tidak pernah memicu neglect, termasuk setelah berhenti & mulai dari kaki lain', () => {
-  const { sim, ev } = play((n) => ({ leg: SEQUENCE[(n + (n >= 8 ? 2 : 0)) % 4], wait: n === 7 ? 2.2 : 0.6 }), { maxSteps: 20 });
-  assert.notEqual(sim.fall && sim.fall.causeKey, 'neglect');
-});
-
-test('spam tombol sangat cepat (0.12s, ditahan lama): jatuh karena banyak kaki terangkat', () => {
-  const { sim } = play((n) => ({ leg: ['LF', 'RF', 'LH', 'RH'][n % 4], wait: 0.12, hold: 0.8 }), { maxSteps: 200 });
+test('spam tombol sangat cepat (0.12s): jatuh karena banyak kaki terangkat', () => {
+  const { sim } = play((n) => ({ leg: ['LF', 'RF', 'LH', 'RH'][n % 4], wait: 0.12 }), { maxSteps: 200 });
   console.log('       mode', sim.mode, 'langkah', sim.stats.steps, 'penyebab', sim.fall && sim.fall.causeKey);
   assert.equal(sim.mode, 'fallen');
 });
 
-test('tekan kaki yang sedang terangkat ditolak (tidak ada gerakan ganda)', () => {
+test('tap pada kaki yang sedang bergerak ditolak (tidak ada gerakan ganda)', () => {
   const sim = new HorseSim();
-  assert.ok(sim.press('LH', 0).accepted);
+  assert.ok(sim.tap('LH', 0).accepted);
   sim.update(DT);
-  const r = sim.press('LH', sim.time);
+  const r = sim.tap('LH', sim.time);
   assert.equal(r.accepted, false);
   assert.equal(r.reason, 'busy');
-});
-
-test('tahan = kaki tetap terangkat; lepas = menapak; lepas terlalu cepat = tersentak', () => {
-  const sim = new HorseSim();
-  sim.press('LH', 0);
-  for (let i = 0; i < 120; i++) sim.update(DT); // 1 detik
-  assert.ok(!sim.legs.LH.isGrounded && sim.legs.LH.atApex, 'masih melayang di puncak');
-  assert.ok(sim.legs.LH.pos.y > 0.2);
-  const before = sim.stats.steps;
-  sim.release('LH', sim.time);
-  for (let i = 0; i < 60; i++) sim.update(DT);
-  assert.ok(sim.legs.LH.isGrounded && sim.legs.LH.pos.y === 0);
-  assert.equal(sim.stats.steps, before + 1);
-  // tersentak
-  const sim2 = new HorseSim();
-  sim2.press('RF', 0);
-  for (let i = 0; i < 6; i++) sim2.update(DT); // 0.05s
-  const r = sim2.release('RF', sim2.time);
-  assert.equal(r.aborted, true);
-  for (let i = 0; i < 60; i++) sim2.update(DT);
-  assert.ok(sim2.legs.RF.isGrounded);
-  assert.equal(sim2.stats.steps, 0, 'tidak dihitung sebagai langkah');
-});
-
-test('ditahan terlalu lama: kaki pegal & menapak otomatis', () => {
-  const sim = new HorseSim();
-  sim.press('LH', 0);
-  let tired = 0;
-  for (let i = 0; i < 120 * 2; i++) {
-    sim.update(DT);
-    for (const e of sim.events) if (e.type === 'tired') tired++;
-    sim.events.length = 0;
-  }
-  assert.equal(tired, 1);
-  assert.ok(sim.legs.LH.isGrounded);
-});
-
-test('tiga kaki diangkat bersamaan: jatuh', () => {
-  const sim = new HorseSim();
-  sim.press('LH', 0);
-  sim.press('LF', 0);
-  sim.press('RH', 0);
-  for (let i = 0; i < 120 * 3 && sim.mode !== 'fallen'; i++) sim.update(DT);
-  assert.ok(sim.mode === 'falling' || sim.mode === 'fallen');
-});
-
-test('tidak pulih sendiri: setelah salah langkah, diam saja tidak membuat stabil lagi', () => {
-  const { sim } = play((n) => ({ leg: n === 0 ? 'LH' : 'RF', wait: 0.6 }), { maxSteps: 2 });
-  const s0 = sim.balance.base;
-  assert.ok(s0 < 85, `harusnya goyah dulu: ${s0}`);
-  for (let i = 0; i < 120 * 5 && sim.mode === 'playing'; i++) sim.update(DT);
-  assert.ok(sim.balance.base <= s0 + 0.01, `tidak boleh pulih sendiri: ${s0} -> ${sim.balance.base}`);
+  assert.equal(sim.stats.steps, 1);
 });
 
 test('urutan salah tidak dilengkapi otomatis & menurunkan stabilitas', () => {
   const sim = new HorseSim();
-  sim.press('LH', 0);
-  for (let i = 0; i < 42; i++) sim.update(DT);
-  sim.release('LH', sim.time);
-  for (let i = 0; i < 40; i++) sim.update(DT); // ~0.6s antar tapak
+  sim.tap('LH', 0);
+  for (let i = 0; i < 72; i++) sim.update(DT); // 0.6s
   const before = sim.balance.S;
-  sim.press('RF', sim.time); // seharusnya LF
-  for (let i = 0; i < 42; i++) sim.update(DT);
-  const r = sim.release('RF', sim.time);
+  const r = sim.tap('RF', sim.time); // seharusnya LF
   assert.equal(r.kind, 'BAD');
   assert.equal(r.reason, 'order');
   assert.ok(sim.balance.S < before - 10);
   assert.equal(sim.judge.expected, 'LF', 'kaki yang diharapkan tetap LF');
+  const moving = Object.values(sim.legs).filter((l) => !l.isGrounded).map((l) => l.id);
+  assert.deepEqual(moving, ['RF'], 'hanya kaki yang ditekan yang bergerak');
 });
 
 test('hoof tidak menembus tanah & kaki menapak tidak bergeser', () => {
@@ -251,15 +170,11 @@ test('hoof tidak menembus tanah & kaki menapak tidak bergeser', () => {
   let next = 0.3;
   let n = 0;
   const planted = {};
-  const rel = [];
   for (let i = 0; i < 120 * 40 && sim.mode !== 'fallen'; i++) {
-    if (sim.time >= next && (sim.mode === 'playing' || n === 0)) {
-      sim.press(SEQUENCE[n % 4], sim.time);
-      rel.push({ t: sim.time + 0.35, leg: SEQUENCE[n % 4] });
-      n++;
+    if (sim.time >= next && sim.mode === 'playing' || (n === 0 && sim.time >= next)) {
+      sim.tap(SEQUENCE[n++ % 4], sim.time);
       next = sim.time + 0.6;
     }
-    for (let k = rel.length - 1; k >= 0; k--) if (sim.time >= rel[k].t) (sim.release(rel[k].leg, sim.time), rel.splice(k, 1));
     sim.update(DT);
     sim.events.length = 0;
     if (sim.mode === 'falling') break;
@@ -278,6 +193,53 @@ test('jatuh: mode falling -> fallen, hasil & penyebab terisi', () => {
   assert.equal(sim.mode, 'fallen');
   assert.ok(sim.result && sim.result.cause && sim.result.distance >= 0);
   assert.ok(sim.fall.theta > 1.2, 'badan harus sudah rebah');
+});
+
+test('kaki depan saja 4 kali: tersungkur ke depan; kaki belakang saja: terjungkal ke belakang', () => {
+  const a = play((n) => ({ leg: n % 2 ? 'RF' : 'LF', wait: 0.6 }), { maxSteps: 10 }).sim;
+  assert.equal(a.mode, 'fallen');
+  assert.equal(a.fall.kind, 'forward');
+  assert.equal(a.fall.causeKey, 'neglectHind');
+  assert.ok(a.stats.steps <= 5, `harusnya jatuh di sekitar langkah ke-4: ${a.stats.steps}`);
+  const b = play((n) => ({ leg: n % 2 ? 'RH' : 'LH', wait: 0.6 }), { maxSteps: 10 }).sim;
+  assert.equal(b.fall.kind, 'backward');
+});
+
+test('walk normal & pulih dari salah urutan tidak memicu jatuh karena kaki ditinggal', () => {
+  const { sim } = play((n) => ({ leg: SEQUENCE[(n + (n >= 8 ? 2 : 0)) % 4], wait: n === 7 ? 2.2 : 0.6 }), { maxSteps: 20 });
+  assert.ok(!sim.fall || !/^neglect/.test(sim.fall.causeKey));
+});
+
+test('tidak pulih sendiri: setelah salah langkah, diam saja tidak membuat stabil lagi', () => {
+  const { sim } = play((n) => ({ leg: n === 0 ? 'LH' : 'RF', wait: 0.6 }), { maxSteps: 2 });
+  const s0 = sim.balance.base;
+  assert.ok(s0 < 85, `harusnya goyah dulu: ${s0}`);
+  for (let i = 0; i < 120 * 5 && sim.mode === 'playing'; i++) sim.update(DT);
+  assert.ok(sim.balance.base <= s0 + 0.01, `tidak boleh pulih sendiri: ${s0} -> ${sim.balance.base}`);
+});
+
+test('goyah lalu dikoreksi dengan langkah yang benar: pulih seimbang lagi', () => {
+  // dua langkah awal benar, satu salah urutan, lalu jalan benar lagi
+  const plan = (n) => {
+    const legs = ['LH', 'LF', 'RF', 'RH', 'RF', 'LH', 'LF', 'RH', 'RF', 'LH', 'LF', 'RH', 'RF', 'LH', 'LF', 'RH', 'RF', 'LH'];
+    return { leg: legs[n], wait: 0.6 };
+  };
+  const { sim, minS } = play(plan, { maxSteps: 18 });
+  console.log('       min S', minS.toFixed(1), 'base akhir', sim.balance.base.toFixed(0), 'mode', sim.mode);
+  assert.notEqual(sim.mode, 'fallen');
+  assert.ok(minS < 90, 'harusnya sempat goyah');
+  assert.ok(sim.balance.base >= 90, `harusnya pulih: ${sim.balance.base}`);
+});
+
+test('sudah lewat titik jatuh: langkah sempurna tidak memulihkan lagi', () => {
+  const sim = new HorseSim();
+  sim.tap('LH', 0);
+  sim.balance.base = 10;
+  sim.balance.S = 10;
+  for (let i = 0; i < 72; i++) sim.update(DT);
+  const before = sim.balance.base;
+  sim.tap('LF', sim.time); // urutan benar, tepat waktu
+  assert.ok(sim.balance.base <= before + 0.01, `tidak boleh naik: ${before} -> ${sim.balance.base}`);
 });
 
 console.log(failed ? `\n${failed} tes gagal` : '\nSemua tes lolos');

@@ -1,5 +1,5 @@
 import { CFG, GEO, LEG_IDS, SEQUENCE } from '../config.js';
-import { Leg, LegState, DOWN_T, MAX_HOLD } from './leg.js';
+import { Leg } from './leg.js';
 import { GaitJudge } from './gait.js';
 import { Balance, levelOf } from './balance.js';
 import { clamp, lerp, smoothstep } from './mathutil.js';
@@ -10,6 +10,7 @@ const COMFORT = 0.47; // lewat dari ini = kaki dianggap tertinggal / terlalu ter
 const HARD_LIMIT = 0.66; // kaki yang masih menapak diseret supaya tidak melewati batas jangkauan sendi
 const WARMUP = [0.45, 0.45, 0.45, 0.7, 0.85]; // 4 langkah pertama: kaki belum "berbaris", badan maju pelan
 const STUMBLE_T = 0.9;
+const TIP_POINT = 18; // keseimbangan menetap di bawah ini = sudah lewat titik jatuh, langkah tidak bisa memulihkan
 const ROLL_MAX = 1.3; // sudut badan saat sudah rebah ke samping
 const FLOOR_Y = 0.46; // tinggi pusat badan saat rebah
 
@@ -26,7 +27,8 @@ export const CAUSE_TEXT = {
   overlap: 'Terlalu banyak kaki terangkat bersamaan.',
   lag: 'Ada kaki yang tertinggal terlalu jauh di belakang badan.',
   com: 'Titik berat badan keluar dari kaki penopang.',
-  neglect: 'Ada kakimu yang kelamaan tidak melangkah, kamu tersungkur ke depan.',
+  neglectHind: 'Kaki belakangmu kelamaan tidak melangkah, kamu tersungkur ke depan.',
+  neglectFore: 'Kaki depanmu kelamaan tidak melangkah, kamu terjungkal ke belakang.',
 };
 
 const defaultPose = () => ({
@@ -71,7 +73,7 @@ export class HorseSim {
     this.stats = { steps: 0, okSteps: 0, perfect: 0, good: 0, bad: 0, distance: 0, score: 0, streak: 0, bestStreak: 0 };
     this.recentMistakes = 0;
     this.cause = { order: 0, timing: 0, overlap: 0, lag: 0, com: 0 };
-    this.neglect = { LF: 0, RF: 0, LH: 0, RH: 0 }; // berapa kali kaki lain mendarat sejak kaki ini terakhir mendarat
+    this.run = { group: null, n: 0 }; // berapa langkah beruntun hanya oleh kaki depan / hanya kaki belakang
     this.stumble = { active: false, t: 0, leg: null, prevP: 0, cool: 0 };
     this.fall = null;
     this.result = null;
@@ -82,13 +84,12 @@ export class HorseSim {
     this.nod = 0;
     this.nodVel = 0;
     this.prevS = 100;
-    this.lastMove = { x: 0, z: 0 };
     this.computeFrames();
   }
 
   // ---------- Input ----------
-  // Tekan tombol kaki: kaki mulai terangkat dan melayang selama tombol ditahan.
-  press(id, now = this.time) {
+  // now = waktu simulasi (detik) saat tap terjadi. Return hasil evaluasi untuk UI/audio.
+  tap(id, now = this.time) {
     if (this.mode === 'ready') this.mode = 'playing';
     if (this.mode !== 'playing') return { accepted: false, reason: 'inactive', leg: id };
 
@@ -97,34 +98,11 @@ export class HorseSim {
       this.events.push({ type: 'reject', leg: id });
       return { accepted: false, reason: 'busy', leg: id };
     }
-    leg.startLift(Math.sin(this.body.yaw), Math.cos(this.body.yaw), this.body.yaw);
     this.events.push({ type: 'lift', leg: id });
-    return { accepted: true, leg: id, kind: 'LIFT' };
-  }
 
-  // Lepas tombol: kaki turun dan menapak. Langkah dinilai saat hoof mendarat (urutan + selang antar tapak).
-  release(id, now = this.time) {
-    if (this.mode !== 'playing') return { accepted: false, reason: 'inactive', leg: id };
-    const leg = this.legs[id];
-    if (!leg.isHeld) return { accepted: false, reason: 'idle', leg: id };
-
-    if (leg.phase === 'up') {
-      // dilepas sebelum kaki sempat terangkat penuh: kaki cuma tersentak, tidak jadi langkah
-      leg.abort();
-      this.balance.hit(5 * (1 + 0.35 * this.recentMistakes) * CFG.penaltyScale);
-      this.recentMistakes += 0.3;
-      this.events.push({ type: 'abort', leg: id });
-      return { accepted: true, aborted: true, leg: id, kind: 'ABORT', label: 'TERSENTAK' };
-    }
-    return this.land(leg, now);
-  }
-
-  // Kaki mulai turun di `now`; hoof menapak DOWN_T detik kemudian. Waktu tapak itulah yang dinilai.
-  land(leg, now) {
-    const id = leg.id;
-    const r = this.judge.evaluate(id, now + DOWN_T);
-    if (r.free) for (const k of LEG_IDS) this.neglect[k] = 0; // ritme dimulai ulang
-    for (const k of LEG_IDS) this.neglect[k] = k === id ? 0 : this.neglect[k] + 1;
+    const r = this.judge.evaluate(id, now);
+    const grp = leg.fore ? 'fore' : 'hind';
+    this.run = this.run.group === grp && !r.free ? { group: grp, n: this.run.n + 1 } : { group: grp, n: 1 };
     const qKey = r.kind === 'BAD' ? r.reason : r.kind;
     const q = QUALITY[qKey];
     const st = this.stats;
@@ -150,7 +128,7 @@ export class HorseSim {
       }
       this.nodVel += r.early ? -1.1 : 1.1;
     } else {
-      this.balance.boost(q.boost);
+      this.balance.boost(q.boost * this.recoveryFactor());
       st.okSteps++;
       st.streak++;
       st.bestStreak = Math.max(st.bestStreak, st.streak);
@@ -176,17 +154,30 @@ export class HorseSim {
     const s = Math.sin(b.yaw);
     const px = b.x + s * b.pending;
     const pz = b.z + c * b.pending;
-    leg.release({ x: px + lx * c + lz * s, z: pz - lx * s + lz * c }, b.yaw);
+    leg.startStep({ x: px + lx * c + lz * s, z: pz - lx * s + lz * c }, b.yaw);
 
     st.steps++;
     this.nodVel += leg.fore ? 0.9 : 0.35;
     const out = { accepted: true, leg: id, ...r, advance: adv, label: r.kind === 'BAD' ? 'BAD STEP' : `${r.kind} STEP` };
     this.lastResult = out;
     this.events.push({ type: 'step', ...out });
-    // satu kaki dibiarkan sementara kaki lain sudah melangkah 4 kali: badan terdorong maju, tersungkur
-    const left = LEG_IDS.find((k) => this.neglect[k] >= 4 && this.legs[k].isGrounded);
-    if (left) this.startFall('neglect', 'forward');
+    // satu pasang kaki dibiarkan sementara pasangan lainnya sudah melangkah 4 kali berturut-turut:
+    // kaki depan saja = badan terdorong maju, tersungkur; kaki belakang saja = terjungkal ke belakang
+    if (this.run.n >= 4) this.startFall(this.run.group === 'fore' ? 'neglectHind' : 'neglectFore', this.run.group === 'fore' ? 'forward' : 'backward');
     return out;
+  }
+
+  // Langkah yang benar memulihkan keseimbangan hanya kalau posisinya masih bisa diselamatkan.
+  // Sudah lewat titik jatuh, titik berat di luar kaki penopang, badan jalan serong, atau kaki
+  // teregang jauh: koreksi tidak banyak menolong.
+  recoveryFactor() {
+    const bal = this.balance;
+    if (bal.base < TIP_POINT) return 0;
+    let f = 1;
+    if (bal.margin < 0) f *= 0.35;
+    if (Math.abs(this.body.yaw) > 0.3) f *= 0.35;
+    if (bal.penOver > 15) f *= 0.5;
+    return f;
   }
 
   advanceSlack(exceptLeg) {
@@ -215,11 +206,6 @@ export class HorseSim {
     // kaki
     for (const id of LEG_IDS) {
       const leg = this.legs[id];
-      if (this.mode === 'playing' && leg.isHeld && leg.held >= MAX_HOLD) {
-        this.events.push({ type: 'tired', leg: id });
-        this.land(leg, this.time);
-      }
-      leg.carry(this.lastMove.x, this.lastMove.z);
       const impact = leg.update(dt);
       if (impact > 0) {
         this.events.push({ type: 'landing', leg: id, power: clamp(impact / 1.8, 0.3, 1.4) });
@@ -262,10 +248,8 @@ export class HorseSim {
     const move = b.pending * (1 - Math.exp(-dt / 0.28));
     b.pending -= move;
     b.speed = move / dt;
-    this.lastMove.x = Math.sin(b.yaw) * move;
-    this.lastMove.z = Math.cos(b.yaw) * move;
-    b.x += this.lastMove.x;
-    b.z += this.lastMove.z;
+    b.x += Math.sin(b.yaw) * move;
+    b.z += Math.cos(b.yaw) * move;
     this.stats.distance += move;
     if (drive) this.stats.score += move * 10;
     // arah jalan kembali lurus pelan-pelan setelah langkah yang tidak sinkron
@@ -356,7 +340,7 @@ export class HorseSim {
     const rs = -1;
     for (const id of LEG_IDS) {
       const l = this.legs[id];
-      if (l.isHeld) l.beginDown({ x: l.pos.x, z: l.pos.z }, l.yaw); // kaki yang masih terangkat turun saja
+      if (l.phase === 'up') l.beginDown({ x: l.pos.x, z: l.pos.z }, l.yaw); // kaki yang masih terangkat turun saja
     }
     this.fall = { kind, t: 0, rs, theta: 0, omega: 0.5, bounces: 0, settled: false, settledT: 0, fold: 0, causeKey };
     this.mode = 'falling';
@@ -455,14 +439,15 @@ export class HorseSim {
       const k = f.theta / ROLL_MAX;
       P.chestRoll = P.hipRoll = P.chestYaw = P.hipYaw = 0;
       P.fold = f.fold;
-      if (f.kind === 'forward') {
-        // tersungkur: dada turun, hidung ke depan, sedikit miring supaya tidak persis dari samping
+      if (f.kind === 'forward' || f.kind === 'backward') {
+        // tersungkur: dada turun, hidung ke depan / terjungkal: pantat turun, sedikit miring supaya tidak persis dari samping
+        const dir = f.kind === 'forward' ? 1 : -1;
         P.roll = f.rs * 0.22 * k;
-        P.bodyY = lerp(0.72, GEO.bodyY, Math.pow(Math.cos(k * Math.PI * 0.5), 1.2)) + this.bob * 0.3;
-        P.pitch = 0.5 * smoothstep(0, 1, k);
+        P.bodyY = lerp(f.kind === 'forward' ? 0.72 : 0.8, GEO.bodyY, Math.pow(Math.cos(k * Math.PI * 0.5), 1.2)) + this.bob * 0.3;
+        P.pitch = dir * 0.5 * smoothstep(0, 1, k);
         P.bodyX = f.rs * -0.04 * k;
-        P.neckPitch = 0.1 + 0.5 * k;
-        P.headPitch = 0.3 + 0.3 * k;
+        P.neckPitch = dir > 0 ? 0.1 + 0.5 * k : -0.2 * k;
+        P.headPitch = 0.3 + 0.3 * k * dir;
         P.neckYaw = f.rs * 0.15 * k;
         P.headYaw = f.rs * 0.1 * k;
       } else {
