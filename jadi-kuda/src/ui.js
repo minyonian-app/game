@@ -1,4 +1,4 @@
-import { CFG, LEG_IDS, LEG_INFO, SEQUENCE } from './config.js';
+import { CFG, LEG_IDS } from './config.js';
 import { clamp } from './sim/mathutil.js';
 
 const svg = (inner) => `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
@@ -8,10 +8,8 @@ const ICON = {
   restart: svg('<path d="M4.5 12a7.5 7.5 0 1 0 2.6-5.7"/><path d="M4 4.5V9h4.5"/>'),
   sound: svg('<path d="M4 9.5v5h3.5l5 3.8V5.7l-5 3.8z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.6 6.5a7.5 7.5 0 0 1 0 11"/>'),
   mute: svg('<path d="M4 9.5v5h3.5l5 3.8V5.7l-5 3.8z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>'),
-  arrow: svg('<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>'),
 };
 
-const STATE_TEXT = { GROUNDED: 'SIAP', LIFTING: 'TERANGKAT', SWINGING: 'BERGERAK', LANDING: 'MENDARAT' };
 const KEYS = { q: 'LF', w: 'RF', a: 'LH', s: 'RH' };
 const FILL = [
   [80, '#7bdc6a'],
@@ -52,7 +50,7 @@ export class UI {
       toast: $('toast'),
       toastT: $('toast-t'),
       toastS: $('toast-s'),
-      seq: $('seq'),
+      rhythm: $('rhythm'),
       mark: $('r-mark'),
       zGood: $('z-good'),
       zPerfect: $('z-perfect'),
@@ -68,32 +66,12 @@ export class UI {
     this.prev = {};
     this.keysDown = new Set();
 
-    this.buildSeq();
     this.buildRhythm();
     this.setIcons();
     this.bind();
   }
 
   // ---------- Setup ----------
-  buildSeq() {
-    this.chips = {};
-    const frag = document.createDocumentFragment();
-    SEQUENCE.forEach((id, i) => {
-      if (i) {
-        const a = document.createElement('span');
-        a.innerHTML = ICON.arrow;
-        frag.appendChild(a.firstChild);
-      }
-      const c = document.createElement('span');
-      c.className = 'chip';
-      c.style.setProperty('--c', LEG_INFO[id].color);
-      c.innerHTML = `<i></i>${id}`;
-      this.chips[id] = c;
-      frag.appendChild(c);
-    });
-    this.el.seq.appendChild(frag);
-  }
-
   buildRhythm() {
     // zona timing: GOOD = interval ± toleransi, PERFECT = interval ± jendela perfect. Skala 0..1.2 detik.
     this.rhythmMax = CFG.stepInterval * 2;
@@ -269,30 +247,20 @@ export class UI {
     }
 
     const dead = sim.mode === 'falling' || sim.mode === 'fallen';
-    const next = sim.expectedLeg;
     for (const id of LEG_IDS) {
       const leg = sim.legs[id];
-      const b = this.legBtn[id];
-      const text = dead ? 'JATUH' : STATE_TEXT[leg.state];
-      const cls = dead ? 'st-DEAD busy' : `st-${leg.state}${leg.isGrounded ? '' : ' busy'}`;
-      if (this.prev['s' + id] !== text) {
-        this.prev['s' + id] = text;
-        b.querySelector('.state').textContent = text;
-      }
-      if (this.prev['c' + id] !== cls + (next === id && !dead)) {
-        this.prev['c' + id] = cls + (next === id && !dead);
-        // ganti hanya kelas status supaya kelas pressed/reject tidak terhapus
-        b.classList.remove('st-GROUNDED', 'st-LIFTING', 'st-SWINGING', 'st-LANDING', 'st-DEAD', 'busy', 'next');
-        for (const c of cls.split(' ')) b.classList.add(c);
-        if (next === id && !dead) b.classList.add('next');
+      const busy = dead || !leg.isGrounded;
+      if (this.prev['b' + id] !== busy) {
+        this.prev['b' + id] = busy;
+        this.legBtn[id].classList.toggle('busy', busy);
       }
     }
-    for (const id of SEQUENCE) {
-      const on = id === next && !dead;
-      if (this.prev['k' + id] !== on) {
-        this.prev['k' + id] = on;
-        this.chips[id].classList.toggle('on', on);
-      }
+
+    // indikator ritme baru muncul setelah kuda mulai jalan
+    const walking = sim.stats.steps > 0;
+    if (this.prev.walking !== walking) {
+      this.prev.walking = walking;
+      e.rhythm.classList.toggle('off', !walking);
     }
 
     // indikator ritme: waktu sejak langkah terakhir

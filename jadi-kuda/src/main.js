@@ -6,6 +6,8 @@ import { Sfx } from './audio.js';
 import { UI } from './ui.js';
 import { CFG, LEG_INFO } from './config.js';
 
+const LEG_NAME = { LF: 'Depan Kiri', RF: 'Depan Kanan', LH: 'Belakang Kiri', RH: 'Belakang Kanan' };
+
 const STEP = 1 / 120; // fixed timestep simulasi (tidak tergantung frame rate)
 
 const canvas = document.getElementById('gl');
@@ -21,6 +23,12 @@ const sim = new HorseSim();
 const horse = new HorseModel();
 world.scene.add(horse.root);
 const sfx = new Sfx();
+
+// iOS hanya membuka audio dari touchend/click (pointerdown tidak cukup): pasang di seluruh halaman
+for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, () => sfx.unlock(), { passive: true });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) sfx.unlock();
+});
 
 const game = { started: false, paused: false, acc: 0, lastLevel: 'stable', wasLow: false };
 
@@ -40,7 +48,7 @@ const handlers = {
     if (!res.accepted) {
       if (res.reason === 'busy') {
         ui.reject(id);
-        ui.toast('INFO', `${id} masih bergerak`, 'Tunggu mendarat dulu');
+        ui.toast('INFO', 'Masih bergerak', `${LEG_NAME[id]} belum mendarat`);
       }
       return;
     }
@@ -48,11 +56,9 @@ const handlers = {
     navigator.vibrate?.(res.kind === 'BAD' ? 25 : 8);
     let sub = '';
     if (res.kind === 'BAD') {
-      sub = res.reason === 'order' ? `Harusnya ${res.expected}` : res.early ? 'Terlalu cepat' : 'Terlalu lambat';
+      sub = res.reason === 'order' ? 'Kurang pas' : res.early ? 'Terlalu cepat' : 'Terlalu lambat';
     } else if (res.kind === 'GOOD' && !res.free) {
       sub = res.early ? 'Sedikit cepat' : 'Sedikit lambat';
-    } else if (res.free && sim.stats.steps === 1) {
-      sub = `Lanjut: ${sim.judge.expected}`;
     }
     ui.toast(res.kind, res.free && sim.stats.steps === 1 ? 'MULAI' : res.label, sub);
   },
@@ -69,7 +75,6 @@ const handlers = {
     game.wasLow = false;
     ui.setPaused(false);
     ui.hideResult();
-    ui.toast('INFO', 'Siap', `Mulai dengan ${sim.expectedLeg}`);
     if (!game.started) return;
     sfx.unlock();
     world.snapCamera(sim.body);
@@ -106,7 +111,7 @@ function processEvents() {
         sfx.stumble();
         world.shake(0.5);
         navigator.vibrate?.(40);
-        ui.toast('STUMBLE', 'STUMBLE', `${ev.leg} kehilangan pijakan`);
+        ui.toast('STUMBLE', 'STUMBLE', `${LEG_NAME[ev.leg]} kehilangan pijakan`);
         break;
       case 'fall':
         sfx.fall();
@@ -184,9 +189,15 @@ function resize() {
   const h = Math.max(1, stage.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(w, h, false);
-  world.resize(w, h);
+  // kanvas penuh layar; geser pusat pandang ke area kosong antara HUD dan tombol
+  const hudB = document.getElementById('hud').getBoundingClientRect().bottom - stage.getBoundingClientRect().top;
+  const padT = document.getElementById('panel').getBoundingClientRect().top - stage.getBoundingClientRect().top;
+  world.resize(w, h, h / 2 - (hudB + padT) / 2);
 }
-new ResizeObserver(resize).observe(stage);
+const ro = new ResizeObserver(resize);
+ro.observe(stage);
+ro.observe(document.getElementById('panel'));
+ro.observe(document.getElementById('hud'));
 resize();
 
 document.addEventListener('visibilitychange', () => {

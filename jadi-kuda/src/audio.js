@@ -15,8 +15,16 @@ export class Sfx {
     }
   }
 
-  // Harus dipanggil dari gesture pengguna (iOS).
+  // Harus dipanggil dari gesture pengguna (iOS). Aman dipanggil berulang.
   unlock() {
+    // iOS: tombol silent/ring menyenyapkan Web Audio. Tandai sesi audio sebagai "playback"
+    // dan putar elemen <audio> senyap supaya suara tetap keluar.
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch {
+      /* ignore */
+    }
+    this._keepAlive();
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -30,8 +38,58 @@ export class Sfx {
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.ctx.onstatechange = () => {
+        if (this.ctx.state !== 'running') this._armed = false;
+      };
     }
-    if (this.ctx.state !== 'running') this.ctx.resume();
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume().catch(() => {});
+      this._armed = false;
+    }
+    // bunyikan buffer senyap di dalam gesture: syarat iOS supaya audio benar-benar terbuka
+    if (!this._armed) {
+      const b = this.ctx.createBuffer(1, 1, 22050);
+      const src = this.ctx.createBufferSource();
+      src.buffer = b;
+      src.connect(this.ctx.destination);
+      src.start(0);
+      this._armed = this.ctx.state === 'running';
+    }
+  }
+
+  _keepAlive() {
+    if (this._el) {
+      if (this._el.paused) this._el.play().catch(() => {});
+      return;
+    }
+    try {
+      // WAV senyap 0,5 dtk (mono, 8 kHz, 8-bit) dibuat di tempat
+      const n = 4000;
+      const buf = new Uint8Array(44 + n);
+      const dv = new DataView(buf.buffer);
+      const w = (o, t) => [...t].forEach((c, i) => buf.set([c.charCodeAt(0)], o + i));
+      w(0, 'RIFF');
+      dv.setUint32(4, 36 + n, true);
+      w(8, 'WAVEfmt ');
+      dv.setUint32(16, 16, true);
+      dv.setUint16(20, 1, true);
+      dv.setUint16(22, 1, true);
+      dv.setUint32(24, 8000, true);
+      dv.setUint32(28, 8000, true);
+      dv.setUint16(32, 1, true);
+      dv.setUint16(34, 8, true);
+      w(36, 'data');
+      dv.setUint32(40, n, true);
+      buf.fill(128, 44);
+      const el = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+      el.loop = true;
+      el.volume = 0.01;
+      el.setAttribute('playsinline', '');
+      this._el = el;
+      el.play().catch(() => {});
+    } catch {
+      /* ignore */
+    }
   }
 
   setMuted(m) {

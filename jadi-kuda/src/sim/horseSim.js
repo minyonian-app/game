@@ -21,7 +21,7 @@ const QUALITY = {
 };
 
 export const CAUSE_TEXT = {
-  order: 'Urutan kaki salah. Pola yang benar: LH → LF → RH → RF.',
+  order: 'Urutan kaki kurang pas, kuda kehilangan keseimbangan.',
   timing: 'Timing langkah meleset dari ritme jalan.',
   overlap: 'Terlalu banyak kaki terangkat bersamaan.',
   lag: 'Ada kaki yang tertinggal terlalu jauh di belakang badan.',
@@ -312,9 +312,9 @@ export class HorseSim {
   startFall() {
     const biggest = Object.entries(this.cause).sort((a, b) => b[1] - a[1])[0];
     const causeKey = biggest && biggest[1] > 1 ? biggest[0] : 'order';
-    // Kuda rebah ke sisi kanan (positif roll = sisi kiri naik). Kamera default ada di sisi kiri,
+    // Kuda rebah ke sisi kiri (negatif roll = sisi kanan naik). Kamera default ada di sisi kanan,
     // jadi perut dan kaki yang terlipat tetap terlihat saat kuda tergeletak.
-    const rs = 1;
+    const rs = -1;
     this.fall = { t: 0, rs, theta: 0, omega: 0.5, bounces: 0, settled: false, settledT: 0, fold: 0, causeKey };
     this.mode = 'falling';
     this.stumble.active = false;

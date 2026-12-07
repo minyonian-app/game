@@ -74,9 +74,8 @@ button {
 
 /* ---------- Stage ---------- */
 #stage {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   background: #8cc6ee;
 }
 
@@ -253,76 +252,37 @@ button {
 
 /* ---------- Panel bawah ---------- */
 #panel {
-  flex: 0 0 auto;
-  --btn-h: clamp(88px, 15.5dvh, 150px);
-  padding: 10px 14px calc(14px + var(--safe-b));
-  background: linear-gradient(#17291f, #101c15);
-  box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.28);
-  position: relative;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  --btn-h: clamp(72px, 11dvh, 108px);
+  padding: 0 14px calc(16px + var(--safe-b));
   z-index: 2;
+  pointer-events: none;
 }
-
-#seq {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-#seq .chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  padding: 6px 11px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.55);
-  transition: background-color 0.12s, color 0.12s, transform 0.12s;
-}
-#seq .chip i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
-}
-#seq .chip.on {
-  background: var(--c);
-  color: #1a1a14;
-  transform: scale(1.1);
-}
-#seq .chip.on i {
-  background: rgba(0, 0, 0, 0.35);
-}
-#seq svg {
-  width: 12px;
-  height: 12px;
-  stroke: rgba(255, 255, 255, 0.35);
-  fill: none;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+#panel > * { pointer-events: auto; }
 
 #rhythm {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   padding: 0 4px;
+  transition: opacity 0.4s;
 }
+#rhythm.off { opacity: 0; }
 #rhythm .lbl {
   width: 38px;
-  color: rgba(255, 255, 255, 0.6);
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 .rtrack {
   position: relative;
   flex: 1;
   height: 8px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(20, 35, 27, 0.35);
 }
 .zone {
   position: absolute;
@@ -360,72 +320,28 @@ button {
   color: var(--text);
   box-shadow: 0 7px 0 var(--cream-edge), 0 14px 22px rgba(0, 0, 0, 0.35);
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 13px 15px 12px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 8px;
   text-align: left;
   touch-action: none;
   transition: transform 0.06s, box-shadow 0.06s, filter 0.15s;
 }
-.leg .top {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
 .leg .dot {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: var(--c);
   flex: none;
 }
-.leg .tag {
-  font-size: 34px;
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-.leg kbd {
-  margin-left: auto;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  background: rgba(0, 0, 0, 0.08);
-  padding: 3px 7px;
-  border-radius: 7px;
-  display: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .leg kbd { display: block; }
-}
-.leg .bot {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
 .leg .name {
-  font-size: 12px;
-  font-weight: 700;
-  opacity: 0.62;
-}
-.leg .state {
-  font-size: 11px;
+  font-size: 17px;
+  line-height: 1.15;
+  white-space: nowrap;
   font-weight: 800;
-  letter-spacing: 0.09em;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.07);
-  color: #5b5744;
-  transition: background-color 0.1s, color 0.1s;
 }
-.leg.st-LIFTING .state { background: #ffd9a0; color: #7a4a00; }
-.leg.st-SWINGING .state { background: #bfe0ff; color: #0d4a7a; }
-.leg.st-LANDING .state { background: #c9f2c1; color: #1d5a14; }
 .leg.busy { filter: saturate(0.75) brightness(0.95); }
-.leg.next {
-  background: linear-gradient(#fffaf0, color-mix(in srgb, var(--c) 34%, #f2ead9));
-}
 .leg.pressed {
   transform: translateY(6px);
   box-shadow: 0 1px 0 var(--cream-edge), 0 4px 10px rgba(0, 0, 0, 0.35);
@@ -594,7 +510,7 @@ h2 { font-size: 26px; }
 
 /* layar sempit / pendek */
 @media (max-height: 700px) {
-  #panel { --btn-h: 82px; }
-  .leg .tag { font-size: 28px; }
+  #panel { --btn-h: 66px; }
+  .leg .name { font-size: 17px; }
   #toast { top: calc(124px + var(--safe-t)); }
 }

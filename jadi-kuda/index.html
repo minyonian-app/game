@@ -47,8 +47,7 @@
       </div>
 
       <div id="panel">
-        <div id="seq" aria-label="Urutan langkah yang dianjurkan"></div>
-        <div id="rhythm" aria-hidden="true">
+        <div id="rhythm" class="off" aria-hidden="true">
           <span class="lbl">RITME</span>
           <div class="rtrack">
             <div class="zone good" id="z-good"></div>
@@ -57,10 +56,10 @@
           </div>
         </div>
         <div id="pad">
-          <button class="leg" data-leg="LF" style="--c: #ff6b57"><span class="top"><i class="dot"></i><span class="tag">LF</span><kbd>Q</kbd></span><span class="bot"><span class="name">Depan Kiri</span><span class="state">SIAP</span></span></button>
-          <button class="leg" data-leg="RF" style="--c: #2ec4b6"><span class="top"><i class="dot"></i><span class="tag">RF</span><kbd>W</kbd></span><span class="bot"><span class="name">Depan Kanan</span><span class="state">SIAP</span></span></button>
-          <button class="leg" data-leg="LH" style="--c: #ffb703"><span class="top"><i class="dot"></i><span class="tag">LH</span><kbd>A</kbd></span><span class="bot"><span class="name">Belakang Kiri</span><span class="state">SIAP</span></span></button>
-          <button class="leg" data-leg="RH" style="--c: #8b7bff"><span class="top"><i class="dot"></i><span class="tag">RH</span><kbd>S</kbd></span><span class="bot"><span class="name">Belakang Kanan</span><span class="state">SIAP</span></span></button>
+          <button class="leg" data-leg="LF" style="--c: #ff6b57"><i class="dot"></i><span class="name">Depan Kiri</span></button>
+          <button class="leg" data-leg="RF" style="--c: #2ec4b6"><i class="dot"></i><span class="name">Depan Kanan</span></button>
+          <button class="leg" data-leg="LH" style="--c: #ffb703"><i class="dot"></i><span class="name">Belakang Kiri</span></button>
+          <button class="leg" data-leg="RH" style="--c: #8b7bff"><i class="dot"></i><span class="name">Belakang Kanan</span></button>
         </div>
       </div>
 
@@ -71,8 +70,7 @@
           <p class="lead">Kuda ini cuma mau jalan kalau lo yang atur keempat kakinya.</p>
           <ol class="how">
             <li><b>Tap tombol kaki</b> buat melangkah. Satu tap = satu langkah penuh.</li>
-            <li>Ikuti pola <b class="seqline">LH → LF → RH → RF</b>, sekitar tiap 0,6 detik.</li>
-            <li>Salah urutan atau meleset dari ritme: kuda oleng, tersandung, lalu jatuh.</li>
+            <li>Cari sendiri caranya biar kuda bisa jalan tanpa oleng, tersandung, lalu jatuh.</li>
           </ol>
           <button class="primary" id="b-start">MULAI</button>
         </div>

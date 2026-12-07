@@ -61,15 +61,15 @@ export class World {
 
     this.camera = new THREE.PerspectiveCamera(42, 9 / 11, 0.1, 700);
     this.cam = {
-      az: 0.75,
+      az: -0.75,
       el: 0.17,
-      dist: 6.6,
+      dist: 8.6,
       pos: new THREE.Vector3(),
       yaw: 0,
       look: new THREE.Vector3(),
       shake: 0,
     };
-    this.camLimits = { az: [0.3, 1.45], el: [0.07, 0.55], dist: [4.6, 11] };
+    this.camLimits = { el: [0.07, 0.55], dist: [4.6, 11] };
 
     this.buildSky();
     this.buildLights();
@@ -306,7 +306,7 @@ export class World {
 
   orbit(dAz, dEl) {
     const c = this.cam;
-    c.az = clamp(c.az + dAz, ...this.camLimits.az);
+    c.az += dAz; // putar bebas 360°
     c.el = clamp(c.el + dEl, ...this.camLimits.el);
   }
 
@@ -314,8 +314,10 @@ export class World {
     this.cam.dist = clamp(this.cam.dist * factor, ...this.camLimits.dist);
   }
 
-  resize(w, h) {
+  resize(w, h, shiftUp = 0) {
     this.camera.aspect = w / h;
+    if (Math.abs(shiftUp) > 0.5) this.camera.setViewOffset(w, h, 0, shiftUp, w, h);
+    else this.camera.clearViewOffset();
     // layar lebih sempit -> FOV vertikal lebih besar supaya kuda tetap utuh terlihat
     this.camera.fov = this.camera.aspect < 0.8 ? 46 : 42;
     this.camera.updateProjectionMatrix();
@@ -378,7 +380,7 @@ export class World {
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     c.yaw += dy * (snap ? 1 : 1 - Math.exp(-1.2 * dt));
 
-    // posisi bola dari belakang-kiri (az dari garis belakang kuda ke arah sisi kiri +X)
+    // posisi bola: az 0 = tepat di belakang kuda, positif ke sisi kiri (+X), negatif ke sisi kanan
     const ce = Math.cos(c.el);
     const lx = Math.sin(c.az) * ce * c.dist;
     const ly = Math.sin(c.el) * c.dist;
