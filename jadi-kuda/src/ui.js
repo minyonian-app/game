@@ -26,6 +26,8 @@ export function rankOf(distance, finished = false) {
   return 'Kamu belum siap jadi kuda!';
 }
 
+import { cleanName, saveCertificate } from './certificate.js';
+
 export class UI {
   constructor(h) {
     this.h = h;
@@ -137,6 +139,23 @@ export class UI {
     click(document.getElementById('b-resume'), () => h.togglePause());
     click(document.getElementById('b-restart2'), () => h.restart());
     click(document.getElementById('b-retry'), () => h.restart());
+    const nameEl = document.getElementById('cert-name');
+    const certBtn = document.getElementById('b-cert');
+    nameEl.addEventListener('input', () => {
+      nameEl.value = cleanName(nameEl.value);
+      certBtn.disabled = !nameEl.value;
+    });
+    certBtn.disabled = true;
+    click(certBtn, async () => {
+      const name = cleanName(nameEl.value);
+      if (!name) return nameEl.focus();
+      certBtn.disabled = true;
+      try {
+        await saveCertificate(name);
+      } finally {
+        certBtn.disabled = !nameEl.value;
+      }
+    });
   }
 
   // ---------- Feedback ----------
@@ -185,6 +204,7 @@ export class UI {
     $('o-score').textContent = r.score.toLocaleString('id-ID');
     $('o-dist').textContent = `${r.distance.toFixed(1)} m`;
     $('o-steps').textContent = r.steps;
+    document.getElementById('cert').hidden = !r.finished;
     this.el.over.classList.add('show');
   }
 

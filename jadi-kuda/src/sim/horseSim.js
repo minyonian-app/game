@@ -441,7 +441,7 @@ export class HorseSim {
       steps: st.okSteps,
       totalSteps: st.steps,
       distance: st.distance,
-      cause: won ? 'Kamu berhasil melewati semua medan sampai garis finish.' : CAUSE_TEXT[this.fall.causeKey],
+      cause: won ? 'Kamu berhasil jalan sejauh 20 meter tanpa jatuh.' : CAUSE_TEXT[this.fall.causeKey],
       causeKey: won ? null : this.fall.causeKey,
       bestStreak: st.bestStreak,
       perfect: st.perfect,
