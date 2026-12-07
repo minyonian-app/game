@@ -1,5 +1,5 @@
 import { CFG, GEO, LEG_IDS, SEQUENCE } from '../config.js';
-import { Leg, LegState } from './leg.js';
+import { Leg, LegState, DOWN_T, MAX_HOLD } from './leg.js';
 import { GaitJudge } from './gait.js';
 import { Balance, levelOf } from './balance.js';
 import { clamp, lerp, smoothstep } from './mathutil.js';
@@ -14,14 +14,14 @@ const ROLL_MAX = 1.3; // sudut badan saat sudah rebah ke samping
 const FLOOR_Y = 0.46; // tinggi pusat badan saat rebah
 
 const QUALITY = {
-  PERFECT: { adv: 1, reach: 1, hit: 0, boost: 5, points: 100 },
-  GOOD: { adv: 0.92, reach: 0.95, hit: 0, boost: 2, points: 60 },
+  PERFECT: { adv: 1, reach: 1, hit: 0, boost: 7, points: 100 },
+  GOOD: { adv: 0.92, reach: 0.95, hit: 0, boost: 4, points: 60 },
   timing: { adv: 0.55, reach: 0.8, hit: 16, boost: 0, points: -20 },
   order: { adv: 0.35, reach: 0.55, hit: 24, boost: 0, points: -30 },
 };
 
 export const CAUSE_TEXT = {
-  order: 'Urutan kaki kurang pas, kuda kehilangan keseimbangan.',
+  order: 'Urutan kakimu kurang pas, kamu kehilangan keseimbangan.',
   timing: 'Timing langkah meleset dari ritme jalan.',
   overlap: 'Terlalu banyak kaki terangkat bersamaan.',
   lag: 'Ada kaki yang tertinggal terlalu jauh di belakang badan.',
@@ -80,12 +80,13 @@ export class HorseSim {
     this.nod = 0;
     this.nodVel = 0;
     this.prevS = 100;
+    this.lastMove = { x: 0, z: 0 };
     this.computeFrames();
   }
 
   // ---------- Input ----------
-  // now = waktu simulasi (detik) saat tap terjadi. Return hasil evaluasi untuk UI/audio.
-  tap(id, now = this.time) {
+  // Tekan tombol kaki: kaki mulai terangkat dan melayang selama tombol ditahan.
+  press(id, now = this.time) {
     if (this.mode === 'ready') this.mode = 'playing';
     if (this.mode !== 'playing') return { accepted: false, reason: 'inactive', leg: id };
 
@@ -94,8 +95,32 @@ export class HorseSim {
       this.events.push({ type: 'reject', leg: id });
       return { accepted: false, reason: 'busy', leg: id };
     }
+    leg.startLift(Math.sin(this.body.yaw), Math.cos(this.body.yaw), this.body.yaw);
+    this.events.push({ type: 'lift', leg: id });
+    return { accepted: true, leg: id, kind: 'LIFT' };
+  }
 
-    const r = this.judge.evaluate(id, now);
+  // Lepas tombol: kaki turun dan menapak. Langkah dinilai saat hoof mendarat (urutan + selang antar tapak).
+  release(id, now = this.time) {
+    if (this.mode !== 'playing') return { accepted: false, reason: 'inactive', leg: id };
+    const leg = this.legs[id];
+    if (!leg.isHeld) return { accepted: false, reason: 'idle', leg: id };
+
+    if (leg.phase === 'up') {
+      // dilepas sebelum kaki sempat terangkat penuh: kaki cuma tersentak, tidak jadi langkah
+      leg.abort();
+      this.balance.hit(5 * (1 + 0.35 * this.recentMistakes) * CFG.penaltyScale);
+      this.recentMistakes += 0.3;
+      this.events.push({ type: 'abort', leg: id });
+      return { accepted: true, aborted: true, leg: id, kind: 'ABORT', label: 'TERSENTAK' };
+    }
+    return this.land(leg, now);
+  }
+
+  // Kaki mulai turun di `now`; hoof menapak DOWN_T detik kemudian. Waktu tapak itulah yang dinilai.
+  land(leg, now) {
+    const id = leg.id;
+    const r = this.judge.evaluate(id, now + DOWN_T);
     const qKey = r.kind === 'BAD' ? r.reason : r.kind;
     const q = QUALITY[qKey];
     const st = this.stats;
@@ -119,6 +144,7 @@ export class HorseSim {
         b.yawVel += leg.side * (r.early ? 1 : -1) * 0.12 * jitter;
         this.balance.kick(0, (r.early ? -1 : 1) * 0.1);
       }
+      this.nodVel += r.early ? -1.1 : 1.1;
     } else {
       this.balance.boost(q.boost);
       st.okSteps++;
@@ -146,7 +172,7 @@ export class HorseSim {
     const s = Math.sin(b.yaw);
     const px = b.x + s * b.pending;
     const pz = b.z + c * b.pending;
-    leg.startStep({ x: px + lx * c + lz * s, z: pz - lx * s + lz * c }, b.yaw);
+    leg.release({ x: px + lx * c + lz * s, z: pz - lx * s + lz * c }, b.yaw);
 
     st.steps++;
     this.nodVel += leg.fore ? 0.9 : 0.35;
@@ -181,9 +207,12 @@ export class HorseSim {
     // kaki
     for (const id of LEG_IDS) {
       const leg = this.legs[id];
-      const was = leg.state;
+      if (this.mode === 'playing' && leg.isHeld && leg.held >= MAX_HOLD) {
+        this.events.push({ type: 'tired', leg: id });
+        this.land(leg, this.time);
+      }
+      leg.carry(this.lastMove.x, this.lastMove.z);
       const impact = leg.update(dt);
-      if (was === LegState.GROUNDED && leg.state !== LegState.GROUNDED) this.events.push({ type: 'lift', leg: id });
       if (impact > 0) {
         this.events.push({ type: 'landing', leg: id, power: clamp(impact / 1.8, 0.3, 1.4) });
         this.bobVel -= leg.fore ? 0.13 : 0.16;
@@ -225,8 +254,10 @@ export class HorseSim {
     const move = b.pending * (1 - Math.exp(-dt / 0.28));
     b.pending -= move;
     b.speed = move / dt;
-    b.x += Math.sin(b.yaw) * move;
-    b.z += Math.cos(b.yaw) * move;
+    this.lastMove.x = Math.sin(b.yaw) * move;
+    this.lastMove.z = Math.cos(b.yaw) * move;
+    b.x += this.lastMove.x;
+    b.z += this.lastMove.z;
     this.stats.distance += move;
     if (drive) this.stats.score += move * 10;
     // arah jalan kembali lurus pelan-pelan setelah langkah yang tidak sinkron

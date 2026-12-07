@@ -1,6 +1,6 @@
 # Jadi Kuda (Four Legs Challenge)
 
-Game browser 3D: lo ngatur keempat kaki kuda satu-satu. Satu tap = satu langkah penuh. Salah urutan atau meleset dari ritme, kuda oleng, tersandung, lalu jatuh.
+Game browser 3D: kamu adalah kuda dan mengatur keempat kakimu satu-satu. Tahan tombol = kaki terangkat, lepas = menapak. Salah urutan atau meleset dari ritme, kamu oleng, tersandung, lalu jatuh. Tidak ada petunjuk di layar, pemain eksplor sendiri.
 
 Portrait 9:16, mobile first (iPhone/Android), tetap jalan di desktop.
 
@@ -48,7 +48,8 @@ Semua parameter ada di `src/config.js` dan bisa di-override lewat URL:
 | Durasi swing | 0,35 s | `?swing=0.35` |
 | Toleransi timing | 0,20 s | `?tol=0.2` |
 | Jendela PERFECT | 0,07 s | `?perfect=0.07` |
-| Pemulihan stabilitas | 10 /detik | `?recover=10` |
+| Pemulihan stabilitas saat diam | 0 /detik (tidak pulih sendiri) | `?recover=0` |
+| Miring makin parah di bawah | 65 (laju 0,07) | `?driftbelow=65&drift=0.07` |
 | Pengali penalti | 1 | `?penalty=1` |
 
 Contoh bikin lebih santai: `?tol=0.3&penalty=0.7`. Tambah `?debug` buat expose `window.__game`.
@@ -60,5 +61,5 @@ Kuda dibangun procedural dengan rig sendiri, bukan file GLB. Tiap kaki rantai se
 ## Catatan teknis
 
 - Simulasi fixed timestep 120 Hz, rendering requestAnimationFrame.
-- Tap diproses lewat `pointerdown` (tanpa delay 300 ms), `touch-action` dan handler gesture mencegah zoom iOS.
+- Tombol kaki diproses lewat `pointerdown`/`pointerup` + pointer capture (tahan banyak jari) (tanpa delay 300 ms), `touch-action` dan handler gesture mencegah zoom iOS.
 - Best score dan jarak disimpan di localStorage (`hs4l.best`).

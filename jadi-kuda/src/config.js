@@ -12,14 +12,16 @@ export const CFG = {
   cycleTime,
   stepInterval: num('interval', cycleTime / 4), // jarak ideal antar tap (0.6 s)
   swingDuration: num('swing', 0.35), // lift -> swing -> landing satu kaki
-  tolerance: num('tol', 0.2), // toleransi timing (GOOD)
-  perfectWindow: num('perfect', 0.07), // PERFECT STEP
+  tolerance: num('tol', 0.24), // toleransi timing (GOOD)
+  perfectWindow: num('perfect', 0.08), // PERFECT STEP
   restartGap: num('gap', 1.6), // jeda lebih lama dari ini = ritme dimulai ulang
 
   // Geometri langkah (meter)
   reach: 0.45, // kaki mendarat segini di depan posisi "home" -> bergeser mundur selama stance
   // Keseimbangan
-  recoverRate: num('recover', 10), // pemulihan stabilitas per detik
+  recoverRate: num('recover', 0), // pemulihan stabilitas per detik saat diam (0 = tidak pulih sendiri)
+  driftBelow: num('driftbelow', 65), // di bawah ini miringnya makin parah kalau tidak dikoreksi
+  driftRate: num('drift', 0.07), // laju memburuk per detik, proporsional dengan seberapa jauh di bawah batas
   penaltyScale: num('penalty', 1), // pengali semua penalti event (1 = normal)
 
   debug: params.has('debug'),

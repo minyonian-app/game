@@ -11,9 +11,10 @@ export const LEVELS = [
 export const levelOf = (s) => LEVELS.find((l) => s >= l.min) || LEVELS[LEVELS.length - 1];
 
 const REST = { x: 0, z: (2 * GEO.foreZ + 2 * GEO.hindZ) / 4 }; // centroid keempat kaki saat berdiri
-const AIR_PENALTY = [0, 0, 45, 85, 100]; // berapa kaki terangkat -> penalti plafon stabilitas
+const AIR_PENALTY = [0, 0, 25, 100, 100]; // berapa kaki terangkat -> penalti plafon stabilitas
 const OMEGA = 9; // kekakuan "pergeseran badan" menuju titik tumpu
 const ZETA = 0.75;
+const TRANSIENT_RECOVER = 30; // penalti sesaat hilang cepat begitu kaki mendarat lagi
 
 // Stabilitas 0..100 dari: jumlah kaki menopang, support polygon vs pusat massa,
 // kaki tertinggal terlalu jauh, momentum badan, dan kesalahan koordinasi (event).
@@ -23,7 +24,8 @@ export class Balance {
   }
 
   reset() {
-    this.S = 100;
+    this.S = 100; // yang tampil: min(base, plafon sesaat)
+    this.base = 100; // kondisi keseimbangan yang menetap: turun karena salah langkah, naik hanya karena langkah bagus
     this.com = { x: 0, z: 0, vx: 0, vz: 0 }; // pergeseran pusat massa relatif posisi diam
     this.margin = 1;
     this.ceiling = 100;
@@ -40,11 +42,13 @@ export class Balance {
   }
 
   hit(amount) {
+    this.base = clamp(this.base - amount, -5, 100);
     this.S = clamp(this.S - amount, -5, 100);
   }
 
   boost(amount) {
-    this.S = clamp(this.S + amount, -5, 100);
+    this.base = clamp(this.base + amount, -5, 100);
+    this.S = clamp(this.S + amount, -5, Math.min(100, this.ceiling));
   }
 
   // feet: [{contact, x, z, over}] dalam frame badan. speed: kecepatan maju badan (m/s).
@@ -79,14 +83,21 @@ export class Balance {
     for (const f of feet) over += f.over;
     this.penAir = AIR_PENALTY[Math.min(this.air, 4)];
     this.penOver = Math.min(60, over * 150);
-    this.penCom = this.air <= 1 ? clamp((0.03 - this.margin) / 0.1, 0, 1) * 40 : 0;
+    this.penCom = this.air <= 2 ? clamp((0.03 - this.margin) / 0.1, 0, 1) * (this.air === 2 ? 25 : 40) : 0;
     this.ceiling = clamp(100 - (this.penAir + this.penOver + this.penCom), 0, 100);
 
-    if (this.S > this.ceiling) {
-      const drop = Math.max((this.S - this.ceiling) * Math.min(1, 7 * dt), 3 * dt);
-      this.S = Math.max(this.ceiling, this.S - drop);
-    } else if (this.S < this.ceiling) {
-      this.S = Math.min(this.ceiling, this.S + CFG.recoverRate * dt);
+    // kondisi menetap tidak pulih sendiri (recoverRate default 0): berdiri diam tidak memperbaiki
+    // keseimbangan, hanya langkah yang bagus (boost). Kalau sudah goyah, miringnya pelan-pelan makin parah.
+    this.base = Math.min(100, this.base + CFG.recoverRate * dt);
+    if (this.base < CFG.driftBelow) this.base = Math.max(0, this.base - (CFG.driftBelow - this.base) * CFG.driftRate * dt);
+
+    // penalti sesaat (kaki terangkat, kaki tertinggal, titik berat) hanya menekan sementara
+    const target = Math.min(this.base, this.ceiling);
+    if (this.S > target) {
+      const drop = Math.max((this.S - target) * Math.min(1, 7 * dt), 3 * dt);
+      this.S = Math.max(target, this.S - drop);
+    } else if (this.S < target) {
+      this.S = Math.min(target, this.S + TRANSIENT_RECOVER * dt);
     }
   }
 }

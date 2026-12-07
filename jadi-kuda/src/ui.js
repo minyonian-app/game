@@ -1,5 +1,4 @@
-import { CFG, LEG_IDS } from './config.js';
-import { clamp } from './sim/mathutil.js';
+import { LEG_IDS } from './config.js';
 
 const svg = (inner) => `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
 const ICON = {
@@ -50,10 +49,6 @@ export class UI {
       toast: $('toast'),
       toastT: $('toast-t'),
       toastS: $('toast-s'),
-      rhythm: $('rhythm'),
-      mark: $('r-mark'),
-      zGood: $('z-good'),
-      zPerfect: $('z-perfect'),
       pause: $('b-pause'),
       restart: $('b-restart'),
       mute: $('b-mute'),
@@ -66,24 +61,11 @@ export class UI {
     this.prev = {};
     this.keysDown = new Set();
 
-    this.buildRhythm();
     this.setIcons();
     this.bind();
   }
 
   // ---------- Setup ----------
-  buildRhythm() {
-    // zona timing: GOOD = interval ± toleransi, PERFECT = interval ± jendela perfect. Skala 0..1.2 detik.
-    this.rhythmMax = CFG.stepInterval * 2;
-    const pct = (s) => `${(clamp(s / this.rhythmMax, 0, 1) * 100).toFixed(2)}%`;
-    const place = (el, from, to) => {
-      el.style.left = pct(from);
-      el.style.width = `${((to - from) / this.rhythmMax) * 100}%`;
-    };
-    place(this.el.zGood, CFG.stepInterval - CFG.tolerance, CFG.stepInterval + CFG.tolerance);
-    place(this.el.zPerfect, CFG.stepInterval - CFG.perfectWindow, CFG.stepInterval + CFG.perfectWindow);
-  }
-
   setIcons() {
     this.el.pause.innerHTML = ICON.pause;
     this.el.restart.innerHTML = ICON.restart;
@@ -97,18 +79,40 @@ export class UI {
   bind() {
     const h = this.h;
 
-    // --- tombol kaki: pointer events (mouse + touch + pen), tanpa delay 300ms ---
+    // --- tombol kaki: tahan = angkat, lepas = napak. Pointer events + pointer capture,
+    // jadi lepas jari di luar tombol tetap terhitung dan banyak jari bisa menahan beberapa kaki.
+    this.holding = new Map(); // leg id -> pointerId / 'key'
+    const down = (id, src) => {
+      if (this.holding.has(id)) return;
+      this.legBtn[id].classList.add('pressed');
+      if (h.press(id)) this.holding.set(id, src);
+      else setTimeout(() => this.legBtn[id].classList.remove('pressed'), 90);
+    };
+    const up = (id, src) => {
+      if (this.holding.get(id) !== src) return;
+      this.holding.delete(id);
+      this.legBtn[id].classList.remove('pressed');
+      h.release(id);
+    };
+    this.releaseAll = () => {
+      for (const [id, src] of [...this.holding]) up(id, src);
+      for (const id of LEG_IDS) this.legBtn[id].classList.remove('pressed');
+    };
     for (const id of LEG_IDS) {
       const b = this.legBtn[id];
-      const release = () => b.classList.remove('pressed');
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        b.classList.add('pressed');
-        h.tap(id);
+        try {
+          b.setPointerCapture(e.pointerId);
+        } catch {
+          /* ignore */
+        }
+        down(id, e.pointerId);
       });
-      b.addEventListener('pointerup', release);
-      b.addEventListener('pointercancel', release);
-      b.addEventListener('pointerleave', release);
+      const end = (e) => up(id, e.pointerId);
+      b.addEventListener('pointerup', end);
+      b.addEventListener('pointercancel', end);
+      b.addEventListener('lostpointercapture', end);
       b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
       b.addEventListener('contextmenu', (e) => e.preventDefault());
     }
@@ -136,8 +140,7 @@ export class UI {
       if (KEYS[k]) {
         e.preventDefault();
         this.keysDown.add(k);
-        this.legBtn[KEYS[k]].classList.add('pressed');
-        h.tap(KEYS[k]);
+        down(KEYS[k], 'key');
       } else if (k === 'p' || k === 'escape') h.togglePause();
       else if (k === 'r') h.restart();
       else if (k === 'm') h.toggleMute();
@@ -146,11 +149,11 @@ export class UI {
       const k = e.key.toLowerCase();
       if (KEYS[k]) {
         this.keysDown.delete(k);
-        this.legBtn[KEYS[k]].classList.remove('pressed');
+        up(KEYS[k], 'key');
       }
     });
     window.addEventListener('blur', () => {
-      for (const id of LEG_IDS) this.legBtn[id].classList.remove('pressed');
+      this.releaseAll();
       this.keysDown.clear();
     });
 
@@ -254,30 +257,6 @@ export class UI {
         this.prev['b' + id] = busy;
         this.legBtn[id].classList.toggle('busy', busy);
       }
-    }
-
-    // indikator ritme baru muncul setelah kuda mulai jalan
-    const walking = sim.stats.steps > 0;
-    if (this.prev.walking !== walking) {
-      this.prev.walking = walking;
-      e.rhythm.classList.toggle('off', !walking);
-    }
-
-    // indikator ritme: waktu sejak langkah terakhir
-    const j = sim.judge;
-    let live = false;
-    let x = 0;
-    if (j.lastTime !== null && sim.mode === 'playing') {
-      const since = sim.time - j.lastTime;
-      if (since < CFG.restartGap) {
-        live = true;
-        x = clamp(since / this.rhythmMax, 0, 1);
-      }
-    }
-    e.mark.style.left = `${(x * 100).toFixed(2)}%`;
-    if (this.prev.live !== live) {
-      this.prev.live = live;
-      e.mark.classList.toggle('live', live);
     }
   }
 }

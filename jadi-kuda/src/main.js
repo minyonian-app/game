@@ -41,33 +41,43 @@ const handlers = {
     ui.hideIntro();
     sfx.snort();
   },
-  tap(id) {
+  // Tombol kaki ditekan: kaki terangkat selama ditahan.
+  press(id) {
     sfx.unlock();
-    if (!game.started || game.paused) return;
-    const res = sim.tap(id, sim.time + game.acc);
+    if (!game.started || game.paused) return false;
+    const res = sim.press(id, sim.time + game.acc);
     if (!res.accepted) {
       if (res.reason === 'busy') {
         ui.reject(id);
         ui.toast('INFO', 'Masih bergerak', `${LEG_NAME[id]} belum mendarat`);
       }
+      return false;
+    }
+    navigator.vibrate?.(6);
+    return true;
+  },
+  // Tombol dilepas: kaki turun dan menapak.
+  release(id) {
+    if (!game.started) return;
+    const res = sim.release(id, sim.time + game.acc);
+    if (!res.accepted) return;
+    if (res.aborted) {
+      ui.reject(id);
+      ui.toast('INFO', 'Tersentak', 'Tahan sedikit lebih lama');
       return;
     }
     ui.flash(id);
     navigator.vibrate?.(res.kind === 'BAD' ? 25 : 8);
-    let sub = '';
-    if (res.kind === 'BAD') {
-      sub = res.reason === 'order' ? 'Kurang pas' : res.early ? 'Terlalu cepat' : 'Terlalu lambat';
-    } else if (res.kind === 'GOOD' && !res.free) {
-      sub = res.early ? 'Sedikit cepat' : 'Sedikit lambat';
-    }
-    ui.toast(res.kind, res.free && sim.stats.steps === 1 ? 'MULAI' : res.label, sub);
+    ui.toast(res.kind, res.free && sim.stats.steps === 1 ? 'MULAI' : res.label, '');
   },
   togglePause() {
     if (!game.started || sim.mode === 'fallen') return;
     game.paused = !game.paused;
+    if (game.paused) ui.releaseAll();
     ui.setPaused(game.paused);
   },
   restart() {
+    ui.releaseAll();
     sim.reset();
     game.paused = false;
     game.acc = 0;
@@ -107,17 +117,23 @@ function processEvents() {
       case 'reject':
         sfx.reject();
         break;
+      case 'abort':
+        sfx.reject();
+        break;
+      case 'tired':
+        ui.toast('INFO', 'Pegal', `${LEG_NAME[ev.leg]} tidak kuat diangkat lama`);
+        break;
       case 'stumble':
         sfx.stumble();
         world.shake(0.5);
         navigator.vibrate?.(40);
-        ui.toast('STUMBLE', 'STUMBLE', `${LEG_NAME[ev.leg]} kehilangan pijakan`);
+        ui.toast('STUMBLE', 'TERSANDUNG', `${LEG_NAME[ev.leg]} kehilangan pijakan`);
         break;
       case 'fall':
         sfx.fall();
         world.shake(0.6);
         navigator.vibrate?.([60, 40, 90]);
-        ui.toast('FALLEN', 'FALLEN', 'Kuda kehilangan keseimbangan');
+        ui.toast('FALLEN', 'KAMU JATUH', 'Kamu kehilangan keseimbangan');
         break;
       case 'impact':
         sfx.impact(ev.power);

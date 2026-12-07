@@ -263,48 +263,6 @@ button {
 }
 #panel > * { pointer-events: auto; }
 
-#rhythm {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  padding: 0 4px;
-  transition: opacity 0.4s;
-}
-#rhythm.off { opacity: 0; }
-#rhythm .lbl {
-  width: 38px;
-  color: #fff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-}
-.rtrack {
-  position: relative;
-  flex: 1;
-  height: 8px;
-  border-radius: 99px;
-  background: rgba(20, 35, 27, 0.35);
-}
-.zone {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 99px;
-}
-.zone.good { background: rgba(123, 220, 106, 0.35); }
-.zone.perfect { background: rgba(255, 224, 102, 0.75); }
-.mark {
-  position: absolute;
-  top: -4px;
-  width: 4px;
-  height: 16px;
-  margin-left: -2px;
-  border-radius: 3px;
-  background: #fff;
-  opacity: 0.25;
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
-}
-.mark.live { opacity: 1; }
-
 #pad {
   display: grid;
   grid-template-columns: 1fr 1fr;
