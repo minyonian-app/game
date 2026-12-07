@@ -26,7 +26,7 @@ export function rankOf(distance, finished = false) {
   return 'Kamu belum siap jadi kuda!';
 }
 
-import { cleanName, prettyName, saveCertificate } from './certificate.js';
+import { cleanName, prettyName, renderCertificate } from './certificate.js';
 
 export class UI {
   constructor(h) {
@@ -180,6 +180,8 @@ export class UI {
       }
       kb.appendChild(d);
     }
+    const view = document.getElementById('cert-view');
+    click(document.getElementById('b-cert-close'), () => view.classList.add('hidden'));
     const setOpen = (o) => {
       this.certOpen = o;
       pop.classList.toggle('hidden', !o);
@@ -194,8 +196,11 @@ export class UI {
       if (!this.certName) return;
       make.disabled = true;
       try {
-        await saveCertificate(this.certName);
+        const img = document.getElementById('cert-img');
+        if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+        img.src = await renderCertificate(this.certName);
         setOpen(false);
+        view.classList.remove('hidden');
       } finally {
         refresh();
       }

@@ -29,24 +29,8 @@ export async function makeCertificate(raw) {
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 
-export async function saveCertificate(name) {
+// Menampilkan sertifikat di layar (tanpa download). Return object URL gambar.
+export async function renderCertificate(name) {
   const blob = await makeCertificate(name);
-  const file = new File([blob], `Sertifikat-Kuda-${prettyName(name)}.png`, { type: 'image/png' });
-  const touch = matchMedia('(pointer: coarse)').matches;
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: 'Sertifikat Layak Menjadi Kuda' });
-      return;
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return URL.createObjectURL(blob);
 }

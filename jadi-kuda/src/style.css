@@ -508,7 +508,8 @@ h2 { font-size: 26px; }
   font-style: normal;
   text-align: center;
 }
-.card .grid { text-align: left; }
+.card .grid { text-align: center; }
+.card .grid > div { align-items: center; }
 .card .primary + .primary { margin-top: 12px; }
 .card .primary[hidden] { display: none; }
 .primary[disabled] { opacity: 0.45; pointer-events: none; }
@@ -549,3 +550,6 @@ h2 { font-size: 26px; }
 }
 .kb button:active { transform: translateY(2px); box-shadow: 0 1px 0 #cdbf9f; }
 .kb button.wide { max-width: 52px; flex: 1.5 1 0; background: #e8dcc2; }
+
+.card.view { padding: 18px; margin-top: 0; max-width: 420px; }
+.card.view img { display: block; width: 100%; max-height: calc(100dvh - 190px); object-fit: contain; border-radius: 12px; margin-bottom: 14px; }
