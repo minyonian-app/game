@@ -18,7 +18,7 @@ const FLOOR_Y = 0.46; // tinggi pusat badan saat rebah
 
 const QUALITY = {
   PERFECT: { adv: 1, reach: 1, hit: 0, boost: 7, points: 100 },
-  GOOD: { adv: 0.92, reach: 0.95, hit: 0, boost: 4, points: 60 },
+  GOOD: { adv: 0.92, reach: 0.95, hit: 0, boost: 5, points: 60 },
   timing: { adv: 0.55, reach: 0.8, hit: 16, boost: 0, points: -20 },
   order: { adv: 0.35, reach: 0.55, hit: 24, boost: 0, points: -30 },
 };
@@ -182,9 +182,9 @@ export class HorseSim {
     const bal = this.balance;
     if (bal.base < TIP_POINT) return 0;
     let f = 1;
-    if (bal.margin < 0) f *= 0.35;
-    if (Math.abs(this.body.yaw) > 0.3) f *= 0.35;
-    if (bal.penOver > 15) f *= 0.5;
+    if (bal.margin < 0) f *= 0.5;
+    if (Math.abs(this.body.yaw) > 0.3) f *= 0.5;
+    if (bal.penOver > 15) f *= 0.7;
     return f;
   }
 

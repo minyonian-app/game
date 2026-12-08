@@ -26,6 +26,7 @@ export class GaitJudge {
     this.nextPair = null; // kaki yang dianggap anggota pasangan berikutnya
     this.idx = null; // indeks urutan yang diharapkan berikutnya (null = belum mulai)
     this.lastTime = null;
+    this.wrongLeg = null; // kaki dari tap terakhir yang salah urutan
     this.history = []; // {kind, reason, leg}
   }
 
@@ -100,8 +101,15 @@ export class GaitJudge {
       // kaki ini menentukan fase siklus. Timing tidak dinilai.
       res = { kind: 'GOOD', reason: null, free: true, dt, err: 0, orderOK: true, expected: this.expected };
       this.idx = (SEQUENCE.indexOf(legId) + 1) % SEQUENCE.length;
+      this.wrongLeg = null;
     } else {
-      const orderOK = legId === this.expected;
+      let orderOK = legId === this.expected;
+      // Salah urutan cuma dihukum sekali: kalau pemain lanjut dari kaki yang tadi salah mengikuti pola
+      // yang benar (kaki berikutnya dalam siklus), ritmenya dianggap pindah fase, bukan salah lagi.
+      if (!orderOK && this.wrongLeg && legId === SEQUENCE[(SEQUENCE.indexOf(this.wrongLeg) + 1) % SEQUENCE.length]) {
+        orderOK = true;
+        this.idx = SEQUENCE.indexOf(legId);
+      }
       const err = Math.abs(dt - this.interval);
       let kind;
       let reason = null;
@@ -119,6 +127,7 @@ export class GaitJudge {
       res = { kind, reason, free: false, dt, err, orderOK, expected: this.expected, early: dt < this.interval };
       // Urutan yang salah TIDAK dilengkapi otomatis: kaki yang seharusnya tetap ditunggu.
       if (orderOK) this.idx = (this.idx + 1) % SEQUENCE.length;
+      this.wrongLeg = orderOK ? null : legId;
     }
 
     this.lastTime = now;

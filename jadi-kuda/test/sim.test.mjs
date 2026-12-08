@@ -242,6 +242,28 @@ test('sudah lewat titik jatuh: langkah sempurna tidak memulihkan lagi', () => {
   assert.ok(sim.balance.base <= before + 0.01, `tidak boleh naik: ${before} -> ${sim.balance.base}`);
 });
 
+test('salah urutan sekali lalu lanjut mengikuti pola dari kaki yang salah: dihukum sekali saja, lalu pulih', () => {
+  const sim = new HorseSim();
+  const seq = [];
+  for (let i = 0; i < 10; i++) seq.push(SEQUENCE[i % 4]);
+  seq.push(SEQUENCE[(10 + 2) % 4]); // tap salah
+  let idx = (12 % 4) + 1;
+  for (let i = 0; i < 14; i++) seq.push(SEQUENCE[idx++ % 4]);
+  let bad = 0;
+  let next = 0.5;
+  let k = 0;
+  while (k < seq.length && sim.mode !== 'fallen') {
+    if (sim.time >= next) {
+      const r = sim.tap(seq[k++], sim.time);
+      if (r.accepted && r.kind === 'BAD') bad++;
+      next = sim.time + CFG.stepInterval;
+    }
+    sim.update(DT);
+  }
+  assert.equal(bad, 1, `BAD ${bad}x`);
+  assert.ok(sim.balance.base >= 90, `base ${sim.balance.base}`);
+});
+
 // ---------- Lintasan: trot, medan, milestone, finish ----------
 import { COURSE, DIAGONAL } from '../src/config.js';
 
